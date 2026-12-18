@@ -29,7 +29,13 @@ An Obsidian plugin for managing a reminder list with system notifications. Creat
   - Annual and monthly calendar modal with quick navigation, reminder indicators, and day schedule
   - Add reminders directly from the month view with the compact `+` button
   - Click any reminder in the calendar list to edit it directly
+- **Day-Planner Calendar** (`simple-reminder-calendar`) — a day/timeline view of your reminders with proportional event blocks, an all-day band, a now-line and auto-scroll to the current time
+  - **Day view** — a single day laid out as an hour grid; events are drawn with the correct height and offset
+  - **Multi-day view** — 3, 5 or 7 day columns (Monday start) with horizontal scrolling when they don't fit
+  - **Event durations & all-day** — reminders can carry an end time or a multi-day all-day span; this only affects the calendar display, never notifications
+  - Tap an event to open its details, tap an empty slot to create a reminder prefilled with that date and time
 - **Markdown Code Block Widget** (`simple-reminder`) — embed interactive reminder lists inside any note with custom filtering, grouping, and headers
+- **Markdown Calendar Widget** (`simple-reminder-calendar`) — embed the day-planner calendar inside any note, in day or multi-day mode
 - **Bilingual Interface** — English and Russian with automatic locale detection or manual selection
 - **Full Theme Compatibility** — built using Obsidian CSS variables to seamlessly match any theme
 
@@ -105,8 +111,11 @@ simple-reminder/
 │   ├── api.ts               # Public API for third-party plugins
 │   ├── i18n.ts              # Localization dictionaries and language resolver
 │   ├── ReminderWidget.ts    # Reusable interactive reminder list UI
+│   ├── CalendarWidget.ts    # Reusable day-planner calendar UI
 │   ├── ReminderCodeBlock.ts # Markdown code block processor (MarkdownRenderChild)
+│   ├── CalendarCodeBlock.ts # Markdown calendar code block processor
 │   ├── ReminderView.ts      # Obsidian ItemView (sidebar panel)
+│   ├── CalendarView.ts      # Obsidian ItemView (calendar panel)
 │   ├── AddReminderModal.ts  # Modal for creating/editing reminders
 │   └── SettingsTab.ts       # Plugin settings page
 ├── tests/
@@ -126,6 +135,12 @@ simple-reminder/
 ### Opening the Sidebar Panel
 
 Click the **bell icon** in the left ribbon or run the command **Simple Reminder: Open reminder panel** from the command palette (`Ctrl/Cmd + P`).
+
+### Opening the Calendar Panel
+
+Click the **calendar icon** in the left ribbon or run the command **Simple Reminder: Open calendar panel**. The panel opens in day view; use the **Day / Multi-day** switch to change mode, the arrows or **Today** to navigate, the date label to open the month/year calendar, and **+** to add a reminder.
+
+Use the command **Simple Reminder: Switch calendar view** to toggle every open calendar panel and calendar widget between day and multi-day mode.
 
 ### Embedding Widgets in Notes (Code Block)
 
@@ -170,12 +185,40 @@ title: Today's Tasks
 ```
 ````
 
+### Calendar Code Block
+
+Render the day-planner calendar inside a note with the `simple-reminder-calendar` code block:
+
+````markdown
+```simple-reminder-calendar
+view: day
+```
+````
+
+> **Tip:** Use the command **Simple Reminder: Insert calendar widget** to insert the snippet at the cursor.
+
+| Parameter | Options | Default | Description |
+|---|---|---|---|
+| `view` | `day`, `multi` | `day` | Start in day view or multi-day columns |
+| `title` | Text | — | Custom header title |
+| `header` / `showHeader` | `true`, `false` | `true` | Show or hide the calendar header |
+
+### Event Duration and All-Day
+
+In the reminder form, both one-shot and recurring reminders have an **Event end** block:
+
+- **Has end time** — set when the event ends. The block is drawn from the start time to the end time on the calendar; if the end time is earlier than the start, the event is treated as crossing midnight (`09:00 → 01:00 (+1 day)`).
+- **All day** — the reminder is shown in the all-day band without a time. For multi-day spans set a start and end date.
+
+> **Important:** duration and all-day are **display-only**. They do not change when notifications fire, how often a reminder repeats, or when it is marked as completed.
+
 ### Adding a Reminder
 
 Click **+ Add** in the panel or widget header and fill in the form:
 - **Title**: text shown in the notification and list
 - **Type**: One-shot or Recurring
 - **Schedule**: set specific date/time, recurring frequency, or intra-day intervals
+- **Event end**: optional end time or all-day span (calendar display only)
 - **Remind before**: optional pre-alert before the main trigger
 - **Nag Mode**: keep notifying until manually completed
 
@@ -187,6 +230,11 @@ Click **+ Add** in the panel or widget header and fill in the form:
 |---|---|---|
 | Language | Auto | `Auto` (system locale), `English`, `Russian` |
 | Check Interval | 30s | Frequency of checking due reminders (minimum 2s) |
+| Calendar Start Hour | 0 | First hour shown in the calendar grid (0–23) |
+| Calendar End Hour | 24 | Last hour shown in the calendar grid (1–24) |
+| Calendar Row Height | 30 min | Minutes per grid row (15, 30 or 60) |
+| Calendar Days in Multi-Day View | 3 | Columns shown in multi-day mode (3, 5 or 7) |
+| Scroll to Current Time | On | Auto-scroll the calendar to the current time on open |
 | Open Reminder Panel | — | Quick button to open the sidebar panel |
 | Test Notification | — | Send a test system notification |
 | Request Permission | — | Request notification permission from the OS |
@@ -256,7 +304,13 @@ See [API.md](./API.md) for full API documentation.
   - Годовой и месячный календарь с индикаторами напоминаний и списком задач на выбранный день
   - Быстрое добавление напоминаний в режиме месяца через компактную кнопку `+`
   - Редактирование напоминаний по клику прямо из списка календаря
+- **Календарь в стиле планинера дня** (````simple-reminder-calendar````) — представление напоминаний в виде сетки часов с блоками событий пропорциональной высоты, полосой «Весь день», линией текущего времени и автопрокруткой
+  - **Режим «День»** — один день в виде часовой сетки; события рисуются с точной высотой и смещением
+  - **Режим «Несколько дней»** — 3, 5 или 7 колонок (неделя начинается с понедельника) с горизонтальной прокруткой, если не помещаются
+  - **Длительность и «Весь день»** — напоминание может иметь время окончания или многодневный all-dayspan; это влияет только на отображение в календаре, но не на уведомления
+  - Клик по событию открывает детали, клик по свободному слоту создаёт напоминание с уже подставленной датой и временем
 - **Встраивание в заметки через кодовый блок** (````simple-reminder````) — интерактивный виджет напоминаний прямо внутри заметок с гибкой настройкой фильтрации, группировки и внешнего вида
+- **Встраивание календаря через кодовый блок** (````simple-reminder-calendar````) — календарь-планинер прямо внутри заметок, в режиме дня или нескольких дней
 - **Полная совместимость** с любой темой Obsidian — все стили через CSS-переменные
 
 ---
@@ -333,8 +387,11 @@ simple-reminder/
 │   ├── api.ts               # Публичный API для других плагинов
 │   ├── i18n.ts              # Переводы EN/RU + определение языка
 │   ├── ReminderWidget.ts    # Общий интерактивный UI виджета напоминаний
+│   ├── CalendarWidget.ts    # Общий UI календаря-планинера
 │   ├── ReminderCodeBlock.ts # Интеграция Markdown кодовых блоков (MarkdownRenderChild)
+│   ├── CalendarCodeBlock.ts # Кодовый блок календаря (MarkdownRenderChild)
 │   ├── ReminderView.ts      # Боковая панель (ItemView)
+│   ├── CalendarView.ts      # Панель календаря (ItemView)
 │   ├── AddReminderModal.ts  # Модальное окно создания/редактирования
 │   └── SettingsTab.ts       # Страница настроек плагина
 ├── tests/
@@ -354,6 +411,12 @@ simple-reminder/
 ### Открыть панель
 
 Нажмите на **значок колокольчика** на боковой панели или выполните команду **Obsidian Simple Reminder: Open reminder panel**.
+
+### Открыть панель календаря
+
+Нажмите на **значок календаря** на боковой панели или выполните команду **Simple Reminder: Open calendar panel**. Панель открывается в режиме дня; переключатель **День / Несколько дней** меняет режим, стрелки и **Сегодня** — навигацию, подпись с датой открывает месячный/годовой календарь, **+** создаёт напоминание.
+
+Команда **Simple Reminder: Switch calendar view** переключает все открытые панели и виджеты календаря между режимом дня и несколькими днями.
 
 ### Встраивание в заметки (Code Block)
 
@@ -398,6 +461,33 @@ title: Мои напоминания
 ```
 ````
 
+### Кодовый блок календаря
+
+Отобразить календарь-планинер внутри заметки можно кодовым блоком `simple-reminder-calendar`:
+
+````markdown
+```simple-reminder-calendar
+view: day
+```
+````
+
+> **Совет:** Команда **Simple Reminder: Insert calendar widget** вставит этот блок в текущую позицию курсора.
+
+| Параметр | Возможные значения | По умолчанию | Описание |
+|---|---|---|---|
+| `view` | `day`, `multi` | `day` | Открывать в режиме дня или в нескольких колонках дней |
+| `title` | Текст | — | Пользовательский заголовок |
+| `header` / `showHeader` | `true`, `false` | `true` | Отображение шапки календаря |
+
+### Длительность события и «Весь день»
+
+В форме напоминания (и для разовых, и для повторяющихся) есть блок **Конец события**:
+
+- **Есть время окончания** — укажите, когда событие заканчивается. Блок рисуется в календаре от времени начала до времени окончания; если время окончания раньше времени начала, событие считается переходящим через полночь (`09:00 → 01:00 (+1 день)`).
+- **Весь день** — напоминание показывается в полосе «Весь день» без времени. Для многодневных событий задайте дату начала и дату окончания.
+
+> **Важно:** длительность и режим «Весь день» влияют **только на отображение в календаре**. Они не меняют время срабатывания уведомлений, частоту повторов или момент пометки выполнения.
+
 ### Добавить напоминание
 
 Нажмите **+ Добавить** в заголовке панели и заполните форму:
@@ -409,6 +499,7 @@ title: Мои напоминания
 | Единица повтора | День, Неделя, Месяц, Год |
 | Интервал | Повторять каждые N единиц |
 | Время | Для одиночного режима — конкретное ЧЧ:ММ; для интервального — шаг и временное окно |
+| Конец события | Необязательное время окончания или многодневный период «Весь день» (только для отображения в календаре) |
 
 ### Редактировать напоминание
 
@@ -430,6 +521,11 @@ title: Мои напоминания
 |---|---|---|
 | Язык | Авто | `Авто` (системная локаль), `English`, `Русский` |
 | Интервал проверки | 30с | Как часто плагин проверяет наступившие напоминания. Минимум: 2с |
+| Час начала календаря | 0 | Первый час в сетке календаря (0–23) |
+| Час окончания календаря | 24 | Последний час в сетке календаря (1–24) |
+| Высота строки календаря | 30 мин | Минут в одной строке сетки (15, 30 или 60) |
+| Дней в режиме «Несколько дней» | 3 | Количество колонок (3, 5 или 7) |
+| Прокрутка к текущему времени | Вкл | Автопрокрутка календаря к текущему времени при открытии |
 | Открыть панель | — | Кнопка для открытия боковой панели |
 | Тестовое уведомление | — | Отправляет тестовое системное уведомление |
 | Запросить разрешение | — | Повторный запрос разрешения ОС на уведомления |

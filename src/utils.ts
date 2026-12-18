@@ -389,8 +389,245 @@ export interface ScheduleSummary {
   endBadgeText?: string;
 }
 
-export function formatScheduleSummary(r: Reminder, t: Strings): ScheduleSummary {
+export function fmtTime(ts: number | null | undefined): string {
+  if (ts == null) return '--:--';
+  return new Date(ts).toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function parseHHMM(hhmm: string | null | undefined): number {
+  if (!hhmm) return NaN;
+  const parts = hhmm.split(':');
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (isNaN(h) || isNaN(m)) return NaN;
+  return h * 60 + m;
+}
+
+export function formatDurationLabel(mins: number, t: Strings): string {
+  return t.formatDuration(mins);
+}
+
+export function startOfDayLocal(ts: number): number {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function addDaysLocal(ts: number, days: number): number {
+  const d = new Date(ts);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}
+
+export function calcDurationMinFromTimes(startHHMM: string, endHHMM: string): number {
+  const start = parseHHMM(startHHMM);
+  const end = parseHHMM(endHHMM);
+  if (isNaN(start) || isNaN(end)) return 0;
+  const diff = end - start;
+  return diff <= 0 ? diff + 1440 : diff;
+}
+
+export function calcDurationMinFromDates(startYMD: string, endYMD: string): number {
+  const start = parseYMD(startYMD);
+  const end = parseYMD(endYMD);
+  if (start == null || end == null) return 0;
+  const days = Math.round((end - start) / DAY_MS);
+  return days <= 0 ? 0 : days * 1440;
+}
+
+function parseYMD(ymd: string | null | undefined): number | null {
+  if (!ymd) return null;
+  const parts = ymd.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+}
+
+export function calendarDayCount(r: Reminder): number {
+  if (!r.allDay) return 1;
+  const mins = r.durationMin ?? 0;
+  return Math.max(1, Math.ceil(mins / 1440));
+}
+
+export interface CalendarOccurrence {
+  startTs: number;
+  durationMin: number | null;
+}
+
+export function occurrencesForDay(r: Reminder, day: Date): CalendarOccurrence[] {
+  const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const dayStartTs = dayStart.getTime();
+  const dayEndTs = dayStartTs + DAY_MS;
+  const durationMin = r.durationMin ?? null;
+
   if (r.type === 'once') {
+    const ts = r.specificTs;
+    if (ts == null) return [];
+    if (ts < dayStartTs || ts >= dayEndTs) return [];
+    return [{ startTs: ts, durationMin }];
+  }
+
+  const anchor = new Date(r.startDate ?? dayStartTs);
+  anchor.setHours(0, 0, 0, 0);
+  if (dayStartTs < anchor.getTime()) return [];
+  if (r.endDate != null && dayStartTs > r.endDate) return [];
+  if (!isValidDay(dayStart, anchor, r)) return [];
+
+  const inBounds = (ts: number): boolean => (r.endDate == null ? true : ts <= r.endDate);
+
+  if (r.intraDayMode === 'interval') {
+    const sMin = parseHHMM(r.timeWindowStart) || 0;
+    const eMinRaw = parseHHMM(r.timeWindowEnd);
+    const eMin = isNaN(eMinRaw) ? 23 * 60 + 59 : eMinRaw;
+    const winStart = dayStartTs + sMin * MINUTE_MS;
+    const winEnd = dayStartTs + (eMin < sMin ? eMin + 1440 : eMin) * MINUTE_MS;
+    const stepMs = Math.max(1, r.intraDayStepMin ?? 15) * MINUTE_MS;
+    const result: CalendarOccurrence[] = [];
+    for (let ts = winStart; ts <= winEnd; ts += stepMs) {
+      if (!inBounds(ts)) break;
+      result.push({ startTs: ts, durationMin });
+    }
+    return result;
+  }
+
+  const parsedTime = parseHHMM(r.intraDayTime);
+  const tMin = isNaN(parsedTime) ? 9 * 60 : parsedTime;
+  const ts = dayStartTs + tMin * MINUTE_MS;
+  return inBounds(ts) ? [{ startTs: ts, durationMin }] : [];
+}
+
+export interface EventSpan {
+  startTs: number;
+  endTs: number;
+  isAllDay: boolean;
+  dayCount: number;
+}
+
+export function eventSpan(r: Reminder, occurrenceStartTs: number): EventSpan {
+  const isAllDay = !!r.allDay;
+  if (isAllDay) {
+    const dayCount = calendarDayCount(r);
+    const startTs = startOfDayLocal(occurrenceStartTs);
+    return { startTs, endTs: addDaysLocal(startTs, dayCount), isAllDay: true, dayCount };
+  }
+  const startTs = occurrenceStartTs;
+  const durationMin = r.durationMin ?? 0;
+  return { startTs, endTs: startTs + durationMin * MINUTE_MS, isAllDay: false, dayCount: 1 };
+}
+
+export interface CalendarEvent {
+  reminder: Reminder;
+  startTs: number;
+  endTs: number;
+  isAllDay: boolean;
+  dayCount: number;
+  checked: boolean;
+}
+
+export function buildCalendarEvents(reminders: Reminder[], fromTs: number, toTs: number): CalendarEvent[] {
+  if (toTs <= fromTs) return [];
+  const events: CalendarEvent[] = [];
+  const lastDay = startOfDayLocal(toTs);
+
+  for (const r of reminders) {
+    const backDays = r.allDay ? Math.min(calendarDayCount(r) - 1, 366) : 0;
+    let cursor = startOfDayLocal(fromTs) - backDays * DAY_MS;
+
+    while (true) {
+      const day = new Date(cursor);
+      if (cursor > lastDay) break;
+      for (const occ of occurrencesForDay(r, day)) {
+        const span = eventSpan(r, occ.startTs);
+        const overlaps = span.startTs < toTs && span.endTs > fromTs;
+        const point = span.startTs === span.endTs && span.startTs >= fromTs && span.startTs < toTs;
+        if (!overlaps && !point) continue;
+        const startTs = Math.max(span.startTs, fromTs);
+        events.push({
+          reminder: r,
+          startTs,
+          endTs: Math.max(span.endTs, startTs),
+          isAllDay: span.isAllDay,
+          dayCount: span.dayCount,
+          checked: !!r.checked,
+        });
+      }
+      cursor = addDaysLocal(cursor, 1);
+    }
+  }
+
+  return events.sort((a, b) => a.startTs - b.startTs || a.endTs - b.endTs);
+}
+
+export interface LaidOutEvent {
+  event: CalendarEvent;
+  lane: number;
+  lanes: number;
+}
+
+export function layoutOverlaps(events: CalendarEvent[]): LaidOutEvent[] {
+  const timed = events.filter((e) => !e.isAllDay);
+  timed.sort((a, b) => a.startTs - b.startTs || b.endTs - a.endTs);
+
+  const result: LaidOutEvent[] = [];
+  let cluster: LaidOutEvent[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -Infinity;
+
+  const flush = (): void => {
+    if (cluster.length === 0) return;
+    for (const item of cluster) {
+      item.lanes = laneEnds.length;
+      result.push(item);
+    }
+    cluster = [];
+    laneEnds = [];
+    clusterEnd = -Infinity;
+  };
+
+  for (const ev of timed) {
+    if (cluster.length > 0 && ev.startTs >= clusterEnd) {
+      flush();
+    }
+    let lane = laneEnds.findIndex((end) => end <= ev.startTs);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(ev.endTs);
+    } else {
+      laneEnds[lane] = ev.endTs;
+    }
+    cluster.push({ event: ev, lane, lanes: 1 });
+    clusterEnd = Math.max(clusterEnd, ev.endTs);
+  }
+  flush();
+
+  return result;
+}
+
+export function formatScheduleSummary(r: Reminder, t: Strings): ScheduleSummary {
+  const durationMin = r.durationMin ?? null;
+
+  if (r.type === 'once') {
+    if (r.allDay) {
+      const span = eventSpan(r, r.specificTs ?? Date.now());
+      const suffix = span.dayCount > 1 ? ` (${t.daysCountLabel(span.dayCount)})` : '';
+      return {
+        isOnce: true,
+        tagCls: 'sr-tag sr-tag--once',
+        tagText: t.tagOnce,
+        mainText: `${fmtDateShort(r.specificTs)} · ${t.allDayLabel}${suffix}`,
+      };
+    }
+    if (durationMin != null && durationMin > 0 && r.specificTs != null) {
+      return {
+        isOnce: true,
+        tagCls: 'sr-tag sr-tag--once',
+        tagText: t.tagOnce,
+        mainText: `${fmtDate(r.specificTs)}–${fmtTime(r.specificTs + durationMin * MINUTE_MS)}`,
+        endBadgeText: t.formatDuration(durationMin),
+      };
+    }
     return {
       isOnce: true,
       tagCls: 'sr-tag sr-tag--once',
@@ -414,12 +651,24 @@ export function formatScheduleSummary(r: Reminder, t: Strings): ScheduleSummary 
     parts.push(t.ruleAt(r.intraDayTime || '09:00'));
   }
 
+  if (r.allDay) {
+    parts.push(t.allDayLabel);
+  }
+
+  const badges: string[] = [];
+  if (durationMin != null && durationMin > 0) {
+    badges.push(t.formatDuration(durationMin));
+  }
+  if (r.endDate) {
+    badges.push(`${t.endsLabel} ${fmtDateShort(r.endDate)}`);
+  }
+
   return {
     isOnce: false,
     tagCls: 'sr-tag sr-tag--repeat',
     tagText: t.tagRepeat,
     mainText: parts.join(' '),
-    endBadgeText: r.endDate ? `${t.endsLabel} ${fmtDateShort(r.endDate)}` : undefined,
+    endBadgeText: badges.length > 0 ? badges.join(' · ') : undefined,
   };
 }
 
@@ -576,6 +825,11 @@ export function parseCodeBlockConfig(source: string): CodeBlockConfig {
       }
     } else if (key === 'title') {
       config.title = val;
+    } else if (key === 'view') {
+      const lowerVal = val.toLowerCase();
+      if (lowerVal === 'day' || lowerVal === 'multi') {
+        config.view = lowerVal;
+      }
     }
   }
 

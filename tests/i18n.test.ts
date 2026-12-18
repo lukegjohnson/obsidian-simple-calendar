@@ -261,3 +261,150 @@ describe('EN/RU consistency', () => {
     }
   });
 });
+
+// ── Calendar / event span strings ────────────────────────────────────────────
+
+describe('event span and duration strings — English', () => {
+  const en = getStrings('en');
+
+  it('has event span labels', () => {
+    expect(en.fieldEventSpan).toContain('end');
+    expect(en.toggleEndTime).toBeTruthy();
+    expect(en.hintEndTime).toBeTruthy();
+    expect(en.fieldEndTime).toBeTruthy();
+    expect(en.toggleAllDay).toBeTruthy();
+    expect(en.hintAllDay).toBeTruthy();
+    expect(en.allDayLabel).toBeTruthy();
+    expect(en.fieldAllDayStart).toBeTruthy();
+    expect(en.fieldAllDayEnd).toBeTruthy();
+  });
+
+  it('formats durations', () => {
+    expect(en.formatDuration(90)).toBe('1h 30m');
+    expect(en.formatDuration(60)).toBe('1h');
+    expect(en.formatDuration(45)).toBe('45m');
+  });
+
+  it('builds the end-time hint', () => {
+    expect(en.durationHint('09:00', '01:00', 1)).toBe('09:00 \u2192 01:00 (+1 day)');
+    expect(en.durationHint('09:00', '10:00', 0)).toBe('09:00 \u2192 10:00');
+    expect(en.durationHint('09:00', '05:00', 2)).toContain('+2 days');
+  });
+
+  it('has event span validation notices', () => {
+    expect(en.errEndTimeRequired).toBeTruthy();
+    expect(en.errAllDayEndBeforeStart).toBeTruthy();
+    expect(en.errDurationMin1).toBeTruthy();
+    expect(en.errNoDate).toBeTruthy();
+  });
+
+  it('has calendar chrome strings', () => {
+    expect(en.calViewDay).toBe('Day');
+    expect(en.calViewMulti).toBe('Multi-day');
+    expect(en.calTodayBtn).toBeTruthy();
+    expect(en.calPrevAria).toBeTruthy();
+    expect(en.calNextAria).toBeTruthy();
+    expect(en.calDoneAria).toBeTruthy();
+    expect(en.calUndoneAria).toBeTruthy();
+    expect(en.secCalendar).toBeTruthy();
+  });
+
+  it('builds calendar labels from arguments', () => {
+    expect(en.daysCountLabel(3)).toContain('3');
+    expect(en.calMoreLabel(3)).toContain('3');
+    expect(en.calDayTitle('Wed')).toContain('Wed');
+    expect(en.calRangeTitle('4 Mar', '8 Mar')).toContain('4 Mar');
+    expect(en.calRangeTitle('4 Mar', '8 Mar')).toContain('8 Mar');
+  });
+
+  it('has calendar command names', () => {
+    expect(en.openCalendarPanelName).toBeTruthy();
+    expect(en.insertCalendarName).toBeTruthy();
+    expect(en.switchCalendarViewName).toBeTruthy();
+  });
+
+  it('has calendar setting labels', () => {
+    expect(en.calendarDayStartHourName).toBeTruthy();
+    expect(en.calendarDayStartHourDesc).toBeTruthy();
+    expect(en.calendarDayEndHourName).toBeTruthy();
+    expect(en.calendarDayEndHourDesc).toBeTruthy();
+    expect(en.calendarRowMinutesName).toBeTruthy();
+    expect(en.calendarRowMinutesDesc).toBeTruthy();
+    expect(en.calendarWeekDaysName).toBeTruthy();
+    expect(en.calendarWeekDaysDesc).toBeTruthy();
+    expect(en.calendarAutoScrollNowName).toBeTruthy();
+    expect(en.calendarAutoScrollNowDesc).toBeTruthy();
+  });
+});
+
+describe('event span and duration strings — Russian', () => {
+  const ru = getStrings('ru');
+
+  it('has event span labels', () => {
+    expect(ru.fieldEventSpan).toBeTruthy();
+    expect(ru.toggleEndTime).toBeTruthy();
+    expect(ru.hintEndTime).toBeTruthy();
+    expect(ru.fieldEndTime).toBeTruthy();
+    expect(ru.toggleAllDay).toBeTruthy();
+    expect(ru.hintAllDay).toBeTruthy();
+    expect(ru.allDayLabel).toBeTruthy();
+    expect(ru.fieldAllDayStart).toBeTruthy();
+    expect(ru.fieldAllDayEnd).toBeTruthy();
+  });
+
+  it('formats durations', () => {
+    expect(ru.formatDuration(90)).toBeTruthy();
+    expect(ru.formatDuration(1440)).toBeTruthy();
+  });
+
+  it('has event span validation notices', () => {
+    expect(ru.errEndTimeRequired).toBeTruthy();
+    expect(ru.errAllDayEndBeforeStart).toBeTruthy();
+    expect(ru.errDurationMin1).toBeTruthy();
+    expect(ru.errNoDate).toBeTruthy();
+  });
+
+  it('has calendar chrome strings', () => {
+    expect(ru.calViewDay).toBeTruthy();
+    expect(ru.calViewMulti).toBeTruthy();
+    expect(ru.calTodayBtn).toBeTruthy();
+    expect(ru.calMoreLabel(3)).toContain('3');
+    expect(ru.secCalendar).toBeTruthy();
+  });
+});
+
+describe('EN/RU calendar parity', () => {
+  it('has identical key sets for calendar settings and chrome', () => {
+    const en = getStrings('en');
+    const ru = getStrings('ru');
+    const keys = [
+      'secCalendar',
+      'calViewDay',
+      'calViewMulti',
+      'calTodayBtn',
+      'calPrevAria',
+      'calNextAria',
+      'calMoreLabel',
+      'calEmptyDay',
+      'calDayTitle',
+      'calRangeTitle',
+      'calNowLabel',
+      'calDoneAria',
+      'calUndoneAria',
+      'openCalendarPanelName',
+      'insertCalendarName',
+      'switchCalendarViewName',
+      'allDayLabel',
+      'daysCountLabel',
+      'formatDuration',
+      'errNoDate',
+      'errEndTimeRequired',
+      'errAllDayEndBeforeStart',
+      'errDurationMin1',
+    ];
+    for (const key of keys) {
+      expect(Object.prototype.hasOwnProperty.call(en, key)).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(ru, key)).toBe(true);
+    }
+  });
+});

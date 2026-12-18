@@ -35,6 +35,8 @@ export type AddReminderOptions = {
   remindBefore?: { value: number; unit: RemindBeforeUnit }[];
   url?: string;
   urls?: string[];
+  durationMin?: number | null;
+  allDay?: boolean;
 } & (OnceOptions | RepeatOptions);
 
 export interface ReminderInfo {
@@ -147,6 +149,8 @@ export class SimpleReminderAPIImpl implements SimpleReminderAPI {
       remindBefore: [],
       emoji: DEFAULT_EMOJI,
       urls: [],
+      durationMin: null,
+      allDay: false,
       nextTrigger: null,
       completedAt: null,
       nagSilencedUntil: null,
@@ -176,6 +180,10 @@ export class SimpleReminderAPIImpl implements SimpleReminderAPI {
     if (options.emoji) {
       r.emoji = options.emoji;
     }
+
+    r.durationMin =
+      typeof options.durationMin === 'number' && options.durationMin > 0 ? Math.round(options.durationMin) : null;
+    r.allDay = options.allDay === true;
 
     if (options.urls) {
       r.urls = options.urls;

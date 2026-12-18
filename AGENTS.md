@@ -34,19 +34,22 @@ npm run format       # format code with Prettier
 src/
   main.ts              — Plugin entry: lifecycle, check loop, notifications, view management, pruning, code block processor
   types.ts             — Reminder, PluginSettings, LegacyReminder, CodeBlockConfig interfaces + defaults
-  utils.ts             — Pure functions: generateId, fmtDate, calcNextTrigger, advanceTrigger, migrateLegacyReminder, pruneOldCompleted, parseCodeBlockConfig
+  utils.ts             — Pure functions: generateId, fmtDate, calcNextTrigger, advanceTrigger, migrateLegacyReminder, pruneOldCompleted, parseCodeBlockConfig, calendar geometry (buildCalendarEvents, layoutOverlaps, eventSpan, occurrencesForDay)
   api.ts               — Public API for other plugins (add/remove/get reminders, event system)
   i18n.ts              — EN/RU string dictionaries, language resolution
   ReminderWidget.ts    — Reusable interactive reminder list/widget UI
+  CalendarWidget.ts    — Reusable day-planner calendar UI (day/multi-day, all-day band, now-line)
   ReminderCodeBlock.ts — Markdown code block processor (MarkdownRenderChild)
+  CalendarCodeBlock.ts — `simple-reminder-calendar` code block processor
   ReminderView.ts      — Obsidian ItemView (sidebar panel)
+  CalendarView.ts      — Obsidian ItemView (calendar panel)
   ReminderViewModal.ts — Reminder detail view modal
   AddReminderModal.ts  — Modal for creating/editing reminders
   CalendarModal.ts     — Calendar overview modal
   SettingsTab.ts       — Obsidian PluginSettingTab
   emojis.ts            — Emoji categories and selection list
 tests/
-  utils.test.ts        — Tests for scheduling, migration, helpers, remindBefore, parseCodeBlockConfig
+  utils.test.ts        — Tests for scheduling, migration, helpers, remindBefore, calendar geometry, parseCodeBlockConfig
   i18n.test.ts         — Tests for i18n strings, EN/RU consistency
 dist/                  — Build output (main.js, manifest.json, styles.css) — gitignored
 ```
@@ -118,6 +121,14 @@ dist/                  — Build output (main.js, manifest.json, styles.css) —
 - If notification clicked, event date has arrived (`now >= eventDate`), and `nagMode` is false: marked as completed (`checked = true`, `completedAt = now`, clears triggers)
 - For repeat reminders with `nagMode`: silences nag until next trigger
 
+### Calendar (day-planner)
+- `CalendarWidget` renders any range of reminders as an hour grid; pure geometry lives in `utils.ts`
+- `Reminder.durationMin` (minutes) and `Reminder.allDay` are **display-only** — they never affect triggers, nagging, or completion
+- Normalization on load: `durationMin` → `null` unless a positive number, `allDay` → strict boolean (`normalizeReminder` in `main.ts`)
+- Settings (`calendarDayStartHour`, `calendarDayEndHour`, `calendarRowMinutes`, `calendarWeekDays`, `calendarAutoScrollNow`) are clamped by `normalizeCalendarSettings()` and applied live via `applyCalendarSettings()`
+- Multi-day columns always start on Monday (`mondayOf`); all-day spans are excluded from lane layout
+- Registered as `VIEW_TYPE_CALENDAR` (`simple-reminder-calendar-view`) with ribbon icon, commands, and the `simple-reminder-calendar` code block (`view: day|multi`)
+
 ### Migration
 - `migrateLegacyReminder` converts old reminder formats (`specific`, `flexible`, `scheduled`, `periodic`) to the current `once`/`repeat` schema
 - Already-migrated reminders pass through unchanged
@@ -126,7 +137,7 @@ dist/                  — Build output (main.js, manifest.json, styles.css) —
 
 Tests cover the critical scheduling logic in `utils.ts` and i18n dictionaries. **All business logic (pure functions in utils.ts) must be covered by unit tests.**
 
-**`tests/utils.test.ts`** (66 tests):
+**`tests/utils.test.ts`** (193 tests):
 - `generateId` — uniqueness, format
 - `mondayOf` — all edge cases (Mon-Sun, time reset, immutability)
 - `calcNextTrigger` — once (future/past/null/equal), daily/weekly/monthly/yearly with step > 1, interval mode, overnight windows, end dates, malformed inputs, null fields
@@ -135,12 +146,13 @@ Tests cover the critical scheduling logic in `utils.ts` and i18n dictionaries. *
 - `pruneOldCompleted` — removes old completed, keeps recent, handles edge cases
 - `remindBeforeToMs` — all 6 units (minute, hour, day, week, month, year), zero value
 - `calcRemindBeforeTrigger` — future trigger, null fields, past trigger, different units
+- Calendar geometry — `calcDurationMinFromTimes`/`FromDates`, `calendarDayCount`, `occurrencesForDay`, `eventSpan`, `buildCalendarEvents`, `layoutOverlaps`, `formatScheduleSummary` with duration/all-day, `parseCodeBlockConfig` view key
 
-**`tests/i18n.test.ts`** (38 tests):
+**`tests/i18n.test.ts`** (60 tests):
 - `resolveLanguage` — explicit en/ru, auto fallback
 - English strings — all UI text, plural/singular forms, rule formatters
 - Russian strings — all UI text, plural forms, rule formatters
-- EN/RU consistency — same key count, array lengths, non-empty strings
+- Calendar / event-span strings — EN + RU labels, duration formatter, validation notices, key-set parity
 
 Run with `npm test`. Add tests for any new scheduling logic or language strings.
 

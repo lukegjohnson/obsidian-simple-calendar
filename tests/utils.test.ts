@@ -16,6 +16,13 @@ import {
   formatGroupLabel,
   groupReminders,
   parseCodeBlockConfig,
+  calcDurationMinFromTimes,
+  calcDurationMinFromDates,
+  calendarDayCount,
+  occurrencesForDay,
+  eventSpan,
+  buildCalendarEvents,
+  layoutOverlaps,
   isWikiLink,
   isExternalUrl,
 } from '../src/utils';
@@ -1466,5 +1473,391 @@ describe('urls migration', () => {
     const r = makeReminder({ urls: ['https://example.com', '[[Note]]'] });
     const res = migrateRemindBefore(r);
     expect(res.urls).toEqual(['https://example.com', '[[Note]]']);
+  });
+});
+
+describe('calcDurationMinFromTimes', () => {
+  it('computes a simple duration', () => {
+    expect(calcDurationMinFromTimes('09:00', '10:30')).toBe(90);
+  });
+
+  it('computes duration across midnight', () => {
+    expect(calcDurationMinFromTimes('23:00', '01:00')).toBe(120);
+  });
+
+  it('treats equal times as a full day', () => {
+    expect(calcDurationMinFromTimes('09:00', '09:00')).toBe(1440);
+  });
+
+  it('returns 0 for malformed input', () => {
+    expect(calcDurationMinFromTimes('', '09:00')).toBe(0);
+    expect(calcDurationMinFromTimes('ab', 'cd')).toBe(0);
+  });
+});
+
+describe('calcDurationMinFromDates', () => {
+  it('computes whole days in minutes', () => {
+    expect(calcDurationMinFromDates('2026-03-01', '2026-03-05')).toBe(4 * 1440);
+  });
+
+  it('returns 0 for same day or reversed range', () => {
+    expect(calcDurationMinFromDates('2026-03-01', '2026-03-01')).toBe(0);
+    expect(calcDurationMinFromDates('2026-03-05', '2026-03-01')).toBe(0);
+  });
+
+  it('returns 0 for malformed input', () => {
+    expect(calcDurationMinFromDates('2026-03', '2026-03-05')).toBe(0);
+    expect(calcDurationMinFromDates(null as any, '2026-03-05')).toBe(0);
+  });
+});
+
+describe('calendarDayCount', () => {
+  it('is 1 for non all-day reminders', () => {
+    expect(calendarDayCount(makeReminder({ allDay: false, durationMin: 10080 }))).toBe(1);
+  });
+
+  it('rounds up partial days', () => {
+    expect(calendarDayCount(makeReminder({ allDay: true, durationMin: 1440 }))).toBe(1);
+    expect(calendarDayCount(makeReminder({ allDay: true, durationMin: 2000 }))).toBe(2);
+  });
+
+  it('is at least 1 without a duration', () => {
+    expect(calendarDayCount(makeReminder({ allDay: true }))).toBe(1);
+  });
+});
+
+describe('occurrencesForDay', () => {
+  const day = new Date(2026, 2, 4, 0, 0, 0, 0);
+  const dayStart = new Date(2026, 2, 4).getTime();
+
+  it('returns the single trigger for a once reminder on the same day', () => {
+    const r = makeReminder({ type: 'once', specificTs: dayStart + 9 * 3600e3, durationMin: 60 });
+    expect(occurrencesForDay(r, day)).toEqual([{ startTs: dayStart + 9 * 3600e3, durationMin: 60 }]);
+  });
+
+  it('returns nothing for a once reminder on another day', () => {
+    const r = makeReminder({ type: 'once', specificTs: dayStart - 3600e3 });
+    expect(occurrencesForDay(r, day)).toEqual([]);
+    expect(occurrencesForDay(makeReminder({ type: 'once', specificTs: null }), day)).toEqual([]);
+  });
+
+  it('returns the daily trigger at the configured time', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '18:30',
+      startDate: dayStart - 86400e3,
+    });
+    expect(occurrencesForDay(r, day)).toEqual([{ startTs: dayStart + 18.5 * 3600e3, durationMin: null }]);
+  });
+
+  it('respects weekly day-of-week selection', () => {
+    const weekly = makeReminder({
+      type: 'repeat',
+      repUnit: 'week',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '10:00',
+      repDaysOfWeek: [2],
+      startDate: dayStart - 86400e3,
+    });
+    expect(occurrencesForDay(weekly, day)).toEqual([]);
+  });
+
+  it('returns nothing before the start date', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '10:00',
+      startDate: dayStart + 86400e3,
+    });
+    expect(occurrencesForDay(r, day)).toEqual([]);
+  });
+
+  it('respects the end date', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '10:00',
+      startDate: dayStart - 86400e3,
+      endDate: dayStart - 3600e3,
+    });
+    expect(occurrencesForDay(r, day)).toEqual([]);
+  });
+
+  it('expands interval mode inside the time window', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'interval',
+      timeWindowStart: '09:00',
+      timeWindowEnd: '09:30',
+      intraDayStepMin: 15,
+      startDate: dayStart - 86400e3,
+    });
+    const occ = occurrencesForDay(r, day);
+    expect(occ.map((o) => o.startTs)).toEqual([
+      dayStart + 9 * 3600e3,
+      dayStart + 9.25 * 3600e3,
+      dayStart + 9.5 * 3600e3,
+    ]);
+  });
+});
+
+describe('eventSpan', () => {
+  const ts = new Date(2026, 2, 4, 9, 0).getTime();
+
+  it('extends a timed reminder by its duration', () => {
+    const r = makeReminder({ type: 'once', specificTs: ts, durationMin: 90 });
+    expect(eventSpan(r, ts)).toEqual({ startTs: ts, endTs: ts + 90 * 60e3, isAllDay: false, dayCount: 1 });
+  });
+
+  it('collapses a timed reminder without duration to a point', () => {
+    const r = makeReminder({ type: 'once', specificTs: ts });
+    expect(eventSpan(r, ts).endTs).toBe(ts);
+  });
+
+  it('normalizes all-day spans to local midnight', () => {
+    const r = makeReminder({ type: 'once', specificTs: ts + 9 * 3600e3, allDay: true, durationMin: 2 * 1440 });
+    const span = eventSpan(r, ts);
+    expect(span.isAllDay).toBe(true);
+    expect(span.dayCount).toBe(2);
+    expect(span.startTs).toBe(new Date(2026, 2, 4).getTime());
+    expect(span.endTs - span.startTs).toBe(2 * 86400e3);
+  });
+});
+
+describe('buildCalendarEvents', () => {
+  const from = new Date(2026, 2, 4).getTime();
+  const to = from + 86400e3;
+
+  it('returns nothing for an empty range', () => {
+    expect(buildCalendarEvents([], to, from)).toEqual([]);
+  });
+
+  it('collects events of the visible day', () => {
+    const r = makeReminder({ type: 'once', specificTs: from + 10 * 3600e3, durationMin: 60 });
+    const events = buildCalendarEvents([r], from, to);
+    expect(events).toHaveLength(1);
+    expect(events[0].startTs).toBe(from + 10 * 3600e3);
+    expect(events[0].endTs).toBe(from + 11 * 3600e3);
+    expect(events[0].checked).toBe(false);
+  });
+
+  it('includes events without duration as points', () => {
+    const r = makeReminder({ type: 'once', specificTs: from + 10 * 3600e3 });
+    const events = buildCalendarEvents([r], from, to);
+    expect(events).toHaveLength(1);
+    expect(events[0].endTs).toBe(events[0].startTs);
+  });
+
+  it('includes all-day events spanning several days', () => {
+    const r = makeReminder({ type: 'once', specificTs: from, allDay: true, durationMin: 3 * 1440 });
+    const events = buildCalendarEvents([r], from, to);
+    expect(events).toHaveLength(1);
+    expect(events[0].isAllDay).toBe(true);
+    expect(events[0].dayCount).toBe(3);
+  });
+
+  it('includes multi-day events that started before the range', () => {
+    const r = makeReminder({
+      type: 'once',
+      specificTs: from - 86400e3,
+      allDay: true,
+      durationMin: 3 * 1440,
+    });
+    const events = buildCalendarEvents([r], from, to);
+    expect(events).toHaveLength(1);
+    expect(events[0].startTs).toBe(from);
+  });
+
+  it('collects several occurrences of a daily reminder', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '08:00',
+      startDate: from - 7 * 86400e3,
+      durationMin: 30,
+    });
+    const events = buildCalendarEvents([r], from, from + 3 * 86400e3);
+    expect(events).toHaveLength(3);
+  });
+
+  it('sorts events by start time', () => {
+    const later = makeReminder({ id: 'b', type: 'once', specificTs: from + 14 * 3600e3 });
+    const earlier = makeReminder({ id: 'a', type: 'once', specificTs: from + 8 * 3600e3 });
+    const events = buildCalendarEvents([later, earlier], from, to);
+    expect(events.map((e) => e.reminder.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('layoutOverlaps', () => {
+  const base = new Date(2026, 2, 4).getTime();
+  const mk = (id: string, startHour: number, durationMin: number, isAllDay = false): any => ({
+    reminder: makeReminder({ id }),
+    startTs: base + startHour * 3600e3,
+    endTs: base + startHour * 3600e3 + durationMin * 60e3,
+    isAllDay,
+    dayCount: 1,
+    checked: false,
+  });
+
+  it('assigns a single lane to non-overlapping events', () => {
+    const laid = layoutOverlaps([mk('a', 9, 60), mk('b', 10, 60)]);
+    expect(laid.map((l) => [l.event.reminder.id, l.lane, l.lanes])).toEqual([
+      ['a', 0, 1],
+      ['b', 0, 1],
+    ]);
+  });
+
+  it('gives overlapping events separate lanes and a shared lane count', () => {
+    const laid = layoutOverlaps([mk('a', 9, 120), mk('b', 10, 60)]);
+    expect(laid.map((l) => [l.event.reminder.id, l.lane])).toEqual([
+      ['a', 0],
+      ['b', 1],
+    ]);
+    expect(laid.every((l) => l.lanes === 2)).toBe(true);
+  });
+
+  it('reuses a lane freed by an earlier event inside the same cluster', () => {
+    const laid = layoutOverlaps([mk('a', 9, 120), mk('b', 9, 30), mk('c', 10, 30)]);
+    expect(laid.map((l) => [l.event.reminder.id, l.lane])).toEqual([
+      ['a', 0],
+      ['b', 1],
+      ['c', 1],
+    ]);
+    expect(laid.every((l) => l.lanes === 2)).toBe(true);
+  });
+
+  it('starts a new cluster after the previous one ends', () => {
+    const laid = layoutOverlaps([mk('a', 9, 60), mk('b', 9, 60), mk('c', 11, 60)]);
+    expect(laid.map((l) => [l.event.reminder.id, l.lane, l.lanes])).toEqual([
+      ['a', 0, 2],
+      ['b', 1, 2],
+      ['c', 0, 1],
+    ]);
+  });
+
+  it('excludes all-day events', () => {
+    const laid = layoutOverlaps([mk('a', 9, 60, true), mk('b', 9, 60)]);
+    expect(laid).toHaveLength(1);
+    expect(laid[0].event.reminder.id).toBe('b');
+  });
+
+  it('returns an empty array for no events', () => {
+    expect(layoutOverlaps([])).toEqual([]);
+  });
+});
+
+describe('parseCodeBlockConfig — calendar view', () => {
+  it('defaults to no view', () => {
+    expect(parseCodeBlockConfig('title: Today').view).toBeUndefined();
+  });
+
+  it('parses day and multi', () => {
+    expect(parseCodeBlockConfig('view: day').view).toBe('day');
+    expect(parseCodeBlockConfig('view: multi').view).toBe('multi');
+  });
+
+  it('ignores unknown view values', () => {
+    expect(parseCodeBlockConfig('view: week').view).toBeUndefined();
+  });
+});
+
+describe('formatScheduleSummary — duration and all-day', () => {
+  it('shows a time range for a once reminder with a duration', () => {
+    const r = makeReminder({
+      type: 'once',
+      specificTs: new Date(2026, 2, 4, 9, 0).getTime(),
+      durationMin: 90,
+    });
+    const summary = formatScheduleSummary(r, tEn);
+    expect(summary.mainText).toContain('09:00');
+    expect(summary.mainText).toContain('10:30');
+  });
+
+  it('ignores duration when it is zero or missing', () => {
+    const zero = makeReminder({
+      type: 'once',
+      specificTs: new Date(2026, 2, 4, 9, 0).getTime(),
+      durationMin: 0,
+    });
+    expect(formatScheduleSummary(zero, tEn).mainText).not.toContain('10:30');
+  });
+
+  it('labels an all-day reminder', () => {
+    const r = makeReminder({
+      type: 'once',
+      specificTs: new Date(2026, 2, 4, 9, 0).getTime(),
+      allDay: true,
+    });
+    const summary = formatScheduleSummary(r, tEn);
+    expect(summary.mainText).toContain(tEn.allDayLabel);
+    expect(summary.mainText).not.toContain('09:00');
+  });
+
+  it('shows a day counter for multi-day all-day reminders', () => {
+    const r = makeReminder({
+      type: 'once',
+      specificTs: new Date(2026, 2, 4, 9, 0).getTime(),
+      allDay: true,
+      durationMin: 3 * 1440,
+    });
+    const summary = formatScheduleSummary(r, tEn);
+    expect(summary.mainText).toContain(tEn.daysCountLabel(3));
+  });
+
+  it('shows the duration as a badge for a repeat reminder', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '09:00',
+      durationMin: 120,
+    });
+    const summary = formatScheduleSummary(r, tEn);
+    expect(summary.endBadgeText).toBe(tEn.formatDuration(120));
+  });
+
+  it('merges duration and end-date badges for a repeat reminder', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '09:00',
+      durationMin: 60,
+      endDate: new Date(2026, 11, 31).getTime(),
+    });
+    const summary = formatScheduleSummary(r, tEn);
+    expect(summary.endBadgeText).toContain(tEn.formatDuration(60));
+    expect(summary.endBadgeText).toContain(tEn.endsLabel);
+  });
+
+  it('marks an all-day repeat reminder', () => {
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '09:00',
+      allDay: true,
+    });
+    expect(formatScheduleSummary(r, tEn).mainText).toContain(tEn.allDayLabel);
+  });
+
+  it('does not crash with missing fields', () => {
+    const r = makeReminder({ type: 'once', specificTs: null });
+    expect(formatScheduleSummary(r, tEn).mainText).toBeTruthy();
   });
 });

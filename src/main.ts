@@ -1,7 +1,9 @@
 import { Editor, Notice, Plugin } from 'obsidian';
 import { PluginSettings, Reminder, DEFAULT_SETTINGS, DEFAULT_EMOJI, RemindBeforeEntry } from './types';
 import { ReminderView, VIEW_TYPE_REMINDER } from './ReminderView';
+import { CalendarView, VIEW_TYPE_CALENDAR } from './CalendarView';
 import { ReminderCodeBlockChild } from './ReminderCodeBlock';
+import { CalendarCodeBlockChild } from './CalendarCodeBlock';
 import { AddReminderModal } from './AddReminderModal';
 import { ReminderViewModal } from './ReminderViewModal';
 import { ReminderSettingTab } from './SettingsTab';
@@ -26,6 +28,7 @@ export default class SimpleReminderPlugin extends Plugin {
   private lastPruneTime: number = 0;
   private isChecking: boolean = false;
   private activeCodeBlocks: Set<() => void> = new Set();
+  private activeCalendarCodeBlocks: Set<{ refresh: () => void; toggle: () => void }> = new Set();
 
   get allReminders(): Reminder[] {
     return this.reminders;
@@ -38,6 +41,14 @@ export default class SimpleReminderPlugin extends Plugin {
     };
   }
 
+  registerCalendarCodeBlock(refresh: () => void, toggle: () => void): () => void {
+    const entry = { refresh, toggle };
+    this.activeCalendarCodeBlocks.add(entry);
+    return () => {
+      this.activeCalendarCodeBlocks.delete(entry);
+    };
+  }
+
   async onload(): Promise<void> {
     await this.loadSettings();
     this.refreshStrings();
@@ -45,13 +56,20 @@ export default class SimpleReminderPlugin extends Plugin {
     this.api = new SimpleReminderAPIImpl(this);
 
     this.registerView(VIEW_TYPE_REMINDER, (leaf) => new ReminderView(leaf, this));
+    this.registerView(VIEW_TYPE_CALENDAR, (leaf) => new CalendarView(leaf, this));
 
     this.registerMarkdownCodeBlockProcessor('simple-reminder', (source, el, ctx) => {
       const child = new ReminderCodeBlockChild(el, this, source);
       ctx.addChild(child);
     });
 
+    this.registerMarkdownCodeBlockProcessor('simple-reminder-calendar', (source, el, ctx) => {
+      const child = new CalendarCodeBlockChild(el, this, source);
+      ctx.addChild(child);
+    });
+
     this.addRibbonIcon('bell', this.t.pluginName, () => this.activateView());
+    this.addRibbonIcon('calendar', this.t.openCalendarPanelName, () => this.activateCalendarView());
 
     this.addCommand({
       id: 'open-panel',
@@ -80,6 +98,30 @@ export default class SimpleReminderPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: 'open-calendar-panel',
+      name: this.t.openCalendarPanelName,
+      callback: () => this.activateCalendarView(),
+    });
+
+    this.addCommand({
+      id: 'insert-calendar-widget',
+      name: this.t.insertCalendarName,
+      editorCallback: (editor: Editor) => {
+        const cursor = editor.getCursor();
+        const line = editor.getLine(cursor.line);
+        const snippet =
+          line.trim().length > 0 ? '\n```simple-reminder-calendar\n```\n' : '```simple-reminder-calendar\n```\n';
+        editor.replaceSelection(snippet);
+      },
+    });
+
+    this.addCommand({
+      id: 'switch-calendar-view',
+      name: this.t.switchCalendarViewName,
+      callback: () => this.switchCalendarView(),
+    });
+
     this.addSettingTab(new ReminderSettingTab(this.app, this));
     this.requestNotificationPermission(false);
 
@@ -96,8 +138,45 @@ export default class SimpleReminderPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const saved = ((await this.loadData()) as Partial<PluginSettings> | null) ?? {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
-    this.reminders = (Array.isArray(this.settings.reminders) ? this.settings.reminders : []).map(migrateLegacyReminder);
+    this.settings = this.normalizeCalendarSettings(this.settings);
+    this.reminders = (Array.isArray(this.settings.reminders) ? this.settings.reminders : []).map((r) =>
+      this.normalizeReminder(migrateLegacyReminder(r)),
+    );
     this.pruneOldCompleted();
+  }
+
+  private normalizeReminder(r: Reminder): Reminder {
+    r.durationMin = typeof r.durationMin === 'number' && r.durationMin > 0 ? Math.round(r.durationMin) : null;
+    r.allDay = r.allDay === true;
+    return r;
+  }
+
+  normalizeCalendarSettings(settings: PluginSettings): PluginSettings {
+    const rowMinutes = [15, 30, 60].includes(settings.calendarRowMinutes) ? settings.calendarRowMinutes : 30;
+    const weekDays = [3, 5, 7].includes(settings.calendarWeekDays) ? settings.calendarWeekDays : 3;
+    let startHour = Math.round(settings.calendarDayStartHour);
+    let endHour = Math.round(settings.calendarDayEndHour);
+    if (isNaN(startHour)) startHour = 0;
+    if (isNaN(endHour)) endHour = 24;
+    startHour = Math.min(23, Math.max(0, startHour));
+    endHour = Math.min(24, Math.max(1, endHour));
+    if (endHour <= startHour) endHour = Math.min(24, startHour + 1);
+
+    return {
+      ...settings,
+      calendarDayStartHour: startHour,
+      calendarDayEndHour: endHour,
+      calendarRowMinutes: rowMinutes,
+      calendarWeekDays: weekDays,
+      calendarAutoScrollNow: settings.calendarAutoScrollNow !== false,
+    };
+  }
+
+  async applyCalendarSettings(patch: Partial<PluginSettings>): Promise<void> {
+    Object.assign(this.settings, patch);
+    this.settings = this.normalizeCalendarSettings(this.settings);
+    await this.saveSettings();
+    this.refreshView();
   }
 
   async saveSettings(): Promise<void> {
@@ -110,16 +189,37 @@ export default class SimpleReminderPlugin extends Plugin {
   }
 
   async activateView(): Promise<void> {
+    await this.revealLeafOfType(VIEW_TYPE_REMINDER);
+  }
+
+  async activateCalendarView(): Promise<void> {
+    await this.revealLeafOfType(VIEW_TYPE_CALENDAR);
+  }
+
+  private async revealLeafOfType(viewType: string): Promise<void> {
     const { workspace } = this.app;
-    let leaf = workspace.getLeavesOfType(VIEW_TYPE_REMINDER)[0];
+    let leaf = workspace.getLeavesOfType(viewType)[0];
     if (!leaf) {
       const right = workspace.getRightLeaf(false);
       if (right) {
-        await right.setViewState({ type: VIEW_TYPE_REMINDER, active: true });
+        await right.setViewState({ type: viewType, active: true });
         leaf = right;
       }
     }
     if (leaf) await workspace.revealLeaf(leaf);
+  }
+
+  switchCalendarView(): void {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CALENDAR);
+    for (const leaf of leaves) {
+      const view = leaf.view;
+      if (view instanceof CalendarView) {
+        view.toggleView();
+      }
+    }
+    for (const entry of this.activeCalendarCodeBlocks) {
+      entry.toggle();
+    }
   }
 
   refreshView(): void {
@@ -129,8 +229,17 @@ export default class SimpleReminderPlugin extends Plugin {
         leaf.view.refresh();
       }
     }
+    const calLeaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CALENDAR);
+    for (const leaf of calLeaves) {
+      if (leaf && leaf.view instanceof CalendarView) {
+        leaf.view.refresh();
+      }
+    }
     for (const refresh of this.activeCodeBlocks) {
       refresh();
+    }
+    for (const entry of this.activeCalendarCodeBlocks) {
+      entry.refresh();
     }
   }
 

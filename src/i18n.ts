@@ -119,6 +119,7 @@ export interface Strings {
   deleteAllDesc: string;
   deleteAllBtn: string;
   secStats: string;
+  secCalendar: string;
   statTotal: string;
   statActive: string;
   statDone: string;
@@ -142,6 +143,51 @@ export interface Strings {
   calendarAddReminder: string;
   calendarRemindersFor: string;
   calendarNoReminders: string;
+
+  // Event span (duration / all-day)
+  fieldEventSpan: string;
+  toggleAllDay: string;
+  hintAllDay: string;
+  fieldAllDayStart: string;
+  fieldAllDayEnd: string;
+  toggleEndTime: string;
+  hintEndTime: string;
+  fieldEndTime: string;
+  allDayLabel: string;
+  daysCountLabel: (n: number) => string;
+  formatDuration: (mins: number) => string;
+  durationHint: (start: string, end: string, extraDays: number) => string;
+  errEndTimeRequired: string;
+  errDurationMin1: string;
+  errAllDayEndBeforeStart: string;
+
+  // Calendar widget
+  calViewDay: string;
+  calViewMulti: string;
+  calTodayBtn: string;
+  calPrevAria: string;
+  calNextAria: string;
+  calMoreLabel: (n: number) => string;
+  calEmptyDay: string;
+  calDayTitle: (dateLabel: string) => string;
+  calRangeTitle: (fromLabel: string, toLabel: string) => string;
+  calNowLabel: string;
+  calDoneAria: string;
+  calUndoneAria: string;
+  openCalendarPanelName: string;
+  openCalendarPanelDesc: string;
+  insertCalendarName: string;
+  switchCalendarViewName: string;
+  calendarDayStartHourName: string;
+  calendarDayStartHourDesc: string;
+  calendarDayEndHourName: string;
+  calendarDayEndHourDesc: string;
+  calendarRowMinutesName: string;
+  calendarRowMinutesDesc: string;
+  calendarAutoScrollNowName: string;
+  calendarAutoScrollNowDesc: string;
+  calendarWeekDaysName: string;
+  calendarWeekDaysDesc: string;
 
   groupByName: string;
   groupByDesc: string;
@@ -300,6 +346,7 @@ const en: Strings = {
   deleteAllDesc: 'Permanently delete the entire reminder list',
   deleteAllBtn: 'Delete all',
   secStats: 'Statistics',
+  secCalendar: '📅 Calendar',
   statTotal: 'Total',
   statActive: 'Active',
   statDone: 'Done (✓)',
@@ -322,6 +369,56 @@ const en: Strings = {
   calendarAddReminder: '+ Add reminder',
   calendarRemindersFor: 'Reminders for',
   calendarNoReminders: 'No reminders on this day',
+
+  fieldEventSpan: 'Event end',
+  toggleAllDay: 'All day',
+  hintAllDay: 'Show in the all-day band without a time',
+  fieldAllDayStart: 'Start date',
+  fieldAllDayEnd: 'End date',
+  toggleEndTime: 'Has end time',
+  hintEndTime: 'How long this event lasts on the calendar',
+  fieldEndTime: 'Ends at',
+  allDayLabel: 'All day',
+  daysCountLabel: (n) => (n === 1 ? '1 day' : `${n} days`),
+  formatDuration: (mins) => {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  },
+  durationHint: (start, end, extraDays) =>
+    `${start} \u2192 ${end}${extraDays > 0 ? (extraDays === 1 ? ' (+1 day)' : ` (+${extraDays} days)`) : ''}`,
+  errEndTimeRequired: '⚠️ Enter the event end',
+  errDurationMin1: '⚠️ Duration must be at least 1 minute',
+  errAllDayEndBeforeStart: '⚠️ End date cannot be before the start date',
+
+  calViewDay: 'Day',
+  calViewMulti: 'Multi-day',
+  calTodayBtn: 'Today',
+  calPrevAria: 'Previous',
+  calNextAria: 'Next',
+  calMoreLabel: (n) => `+${n} more`,
+  calEmptyDay: 'No events on this day',
+  calDayTitle: (dateLabel) => dateLabel,
+  calRangeTitle: (fromLabel, toLabel) => `${fromLabel} \u2013 ${toLabel}`,
+  calNowLabel: 'Now',
+  calDoneAria: 'Mark as done',
+  calUndoneAria: 'Mark as not done',
+  openCalendarPanelName: 'Open calendar panel',
+  openCalendarPanelDesc: 'Opens the side panel with the day planner calendar',
+  insertCalendarName: 'Insert calendar widget',
+  switchCalendarViewName: 'Switch calendar view',
+  calendarDayStartHourName: 'Calendar day starts at',
+  calendarDayStartHourDesc: 'First hour shown on the calendar timeline (0-23)',
+  calendarDayEndHourName: 'Calendar day ends at',
+  calendarDayEndHourDesc: 'Last hour shown on the calendar timeline (1-24)',
+  calendarRowMinutesName: 'Timeline row height (minutes)',
+  calendarRowMinutesDesc: 'Minutes per hour row: 15, 30 or 60',
+  calendarAutoScrollNowName: 'Scroll to current time',
+  calendarAutoScrollNowDesc: 'Scroll the timeline to the current time when the calendar opens',
+  calendarWeekDaysName: 'Multi-day view width',
+  calendarWeekDaysDesc: 'Number of day columns in the multi-day view: 3, 5 or 7',
 
   groupByName: 'Group reminders by',
   groupByDesc: 'Display dividers between groups in the sidebar',
@@ -498,6 +595,7 @@ const ru: Strings = {
   deleteAllDesc: 'Безвозвратно удалить весь список',
   deleteAllBtn: 'Удалить все',
   secStats: 'Статистика',
+  secCalendar: '📅 Календарь',
   statTotal: 'Всего',
   statActive: 'Активных',
   statDone: 'Выполнено (✓)',
@@ -520,6 +618,58 @@ const ru: Strings = {
   calendarAddReminder: '+ Добавить напоминание',
   calendarRemindersFor: 'Напоминания на',
   calendarNoReminders: 'На этот день нет напоминаний',
+
+  fieldEventSpan: 'Окончание события',
+  toggleAllDay: 'Весь день',
+  hintAllDay: 'Показывать в полосе «весь день» без времени',
+  fieldAllDayStart: 'Дата начала',
+  fieldAllDayEnd: 'Дата окончания',
+  toggleEndTime: 'Указать время окончания',
+  hintEndTime: 'Сколько длится событие в календаре',
+  fieldEndTime: 'Заканчивается в',
+  allDayLabel: 'Весь день',
+  daysCountLabel: (n) => `${n} дн.`,
+  formatDuration: (mins) => {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h} ч ${m} мин`;
+    if (h > 0) return `${h} ч`;
+    return `${mins} мин`;
+  },
+  durationHint: (start, end, extraDays) => {
+    const label = extraDays === 1 ? '+1 день' : `+${extraDays} дн.`;
+    return `${start} \u2192 ${end}${extraDays > 0 ? ` (${label})` : ''}`;
+  },
+  errEndTimeRequired: '⚠️ Укажите окончание события',
+  errDurationMin1: '⚠️ Длительность должна быть не менее 1 минуты',
+  errAllDayEndBeforeStart: '⚠️ Дата окончания не может быть раньше даты начала',
+
+  calViewDay: 'День',
+  calViewMulti: 'Несколько дней',
+  calTodayBtn: 'Сегодня',
+  calPrevAria: 'Назад',
+  calNextAria: 'Вперёд',
+  calMoreLabel: (n) => `ещё ${n}`,
+  calEmptyDay: 'На этот день нет событий',
+  calDayTitle: (dateLabel) => dateLabel,
+  calRangeTitle: (fromLabel, toLabel) => `${fromLabel} \u2013 ${toLabel}`,
+  calNowLabel: 'Сейчас',
+  calDoneAria: 'Отметить выполненным',
+  calUndoneAria: 'Снять отметку выполнения',
+  openCalendarPanelName: 'Открыть панель календаря',
+  openCalendarPanelDesc: 'Открывает боковую панель с календарём-планировщиком',
+  insertCalendarName: 'Вставить виджет календаря',
+  switchCalendarViewName: 'Переключить вид календаря',
+  calendarDayStartHourName: 'Начало дня в календаре',
+  calendarDayStartHourDesc: 'Первый час на шкале времени календаря (0-23)',
+  calendarDayEndHourName: 'Конец дня в календаре',
+  calendarDayEndHourDesc: 'Последний час на шкале времени календаря (1-24)',
+  calendarRowMinutesName: 'Высота строки шкалы (минут)',
+  calendarRowMinutesDesc: 'Минут на строку часа: 15, 30 или 60',
+  calendarAutoScrollNowName: 'Прокручивать к текущему времени',
+  calendarAutoScrollNowDesc: 'Прокручивать шкалу к текущему времени при открытии календаря',
+  calendarWeekDaysName: 'Ширина вида «Несколько дней»',
+  calendarWeekDaysDesc: 'Число колонок дней в виде «Несколько дней»: 3, 5 или 7',
 
   groupByName: 'Группировать напоминания по',
   groupByDesc: 'Отображать разделители между группами в панели',

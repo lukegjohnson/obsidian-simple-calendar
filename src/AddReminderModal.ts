@@ -9,11 +9,23 @@ import {
   remindBeforeToMs,
   isWikiLink,
   isExternalUrl,
+  calcDurationMinFromTimes,
+  calcDurationMinFromDates,
+  calendarDayCount,
+  parseHHMM,
 } from './utils';
 import { Strings } from './i18n';
 
 type ReminderMode = 'once' | 'repeat';
-type BoolFormDataKey = 'useStart' | 'useEnd' | 'isIntraDay' | 'useDescription' | 'useUrl' | 'useNagMode';
+type BoolFormDataKey =
+  | 'useStart'
+  | 'useEnd'
+  | 'isIntraDay'
+  | 'useDescription'
+  | 'useUrl'
+  | 'useNagMode'
+  | 'allDay'
+  | 'useEndTime';
 
 interface RemindBeforeFormItem {
   value: number;
@@ -53,6 +65,12 @@ interface FormData {
   timeFrom: string;
   timeTo: string;
 
+  allDay: boolean;
+  useEndTime: boolean;
+  endTime: string;
+  allDayStartDate: string;
+  allDayEndDate: string;
+
   emoji: string;
   remindBeforeEnabled: boolean;
   remindBeforeList: RemindBeforeFormItem[];
@@ -67,6 +85,33 @@ function tsToLocal(ts: number): string {
 function tsToDateLocal(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDaysToYmd(ymd: string, days: number): string {
+  const parts = ymd.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return ymd;
+  const d = new Date(parts[0], parts[1] - 1, parts[2] + days);
+  return tsToDateLocal(d.getTime());
+}
+
+function startTimeHHMM(r: Reminder): string {
+  if (r.type === 'repeat') {
+    return r.intraDayMode === 'interval' ? r.timeWindowStart || '00:00' : r.intraDayTime || '09:00';
+  }
+  if (!r.specificTs) return '09:00';
+  return tsToLocal(r.specificTs).slice(11, 16);
+}
+
+function allDayReferenceYmd(r: Reminder): string {
+  const base = r.specificTs ?? r.startDate ?? Date.now();
+  return tsToDateLocal(base);
+}
+
+function durationToHHMM(startHHMM: string, durationMin: number): string {
+  const total = (parseHHMM(startHHMM) + durationMin) % 1440;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 function reminderToFD(r: Reminder): FormData {
@@ -113,6 +158,11 @@ function reminderToFD(r: Reminder): FormData {
     intraStepMin: r.intraDayStepMin || 30,
     timeFrom: r.timeWindowStart || '09:00',
     timeTo: r.timeWindowEnd || '18:00',
+    allDay: !!r.allDay,
+    useEndTime: !!r.durationMin && r.durationMin > 0,
+    endTime: r.durationMin ? durationToHHMM(startTimeHHMM(r), r.durationMin) : '10:00',
+    allDayStartDate: allDayReferenceYmd(r),
+    allDayEndDate: addDaysToYmd(allDayReferenceYmd(r), calendarDayCount(r) - 1),
     emoji: r.emoji || DEFAULT_EMOJI,
     remindBeforeEnabled: rb.length > 0,
     remindBeforeList:
@@ -120,10 +170,11 @@ function reminderToFD(r: Reminder): FormData {
   };
 }
 
-function defaultFD(initialDate?: Date): FormData {
+function defaultFD(initialDate?: Date, initialAllDay = false): FormData {
   let specificDate = '';
   let startDate = '';
   let useStart = false;
+  const todayYmd = tsToDateLocal(Date.now());
 
   if (initialDate) {
     specificDate = tsToLocal(initialDate.getTime());
@@ -155,6 +206,11 @@ function defaultFD(initialDate?: Date): FormData {
     intraStepMin: 30,
     timeFrom: '09:00',
     timeTo: '18:00',
+    allDay: initialAllDay,
+    useEndTime: false,
+    endTime: '10:00',
+    allDayStartDate: startDate || todayYmd,
+    allDayEndDate: startDate || todayYmd,
     emoji: DEFAULT_EMOJI,
     remindBeforeEnabled: false,
     remindBeforeList: [{ value: 30, unit: 'minute' }],
@@ -175,12 +231,13 @@ export class AddReminderModal extends Modal {
     onSave: () => void,
     existing?: Reminder | null,
     initialDate?: Date,
+    initialAllDay = false,
   ) {
     super(app);
     this.plugin = plugin;
     this.onSave = onSave;
     this.existing = existing ?? null;
-    this.fd = existing ? reminderToFD(existing) : defaultFD(initialDate);
+    this.fd = existing ? reminderToFD(existing) : defaultFD(initialDate, initialAllDay);
   }
 
   onOpen(): void {
@@ -274,8 +331,18 @@ export class AddReminderModal extends Modal {
     const inp = g.createEl('input', { cls: 'sr-input', type: 'datetime-local' });
     if (this.fd.specificDate) inp.value = this.fd.specificDate;
     inp.addEventListener('change', (e) => {
-      this.fd.specificDate = (e.target as HTMLInputElement).value;
+      const val = (e.target as HTMLInputElement).value;
+      const prevDay = this.fd.specificDate ? this.fd.specificDate.slice(0, 10) : '';
+      this.fd.specificDate = val;
+      const nextDay = val.slice(0, 10);
+      if (nextDay && prevDay && this.fd.allDayStartDate && this.fd.allDayEndDate) {
+        const span = this.fd.allDayEndDate > this.fd.allDayStartDate ? 1 : 0;
+        this.fd.allDayStartDate = nextDay;
+        this.fd.allDayEndDate = span > 0 ? addDaysToYmd(nextDay, 1) : nextDay;
+      }
     });
+
+    this.buildEventSpanField(body, t);
 
     this.addToggle(body, t.toggleNagMode, 'useNagMode', (c) => {
       c.createSpan({ cls: 'sr-hint', text: t.hintNagMode });
@@ -343,6 +410,8 @@ export class AddReminderModal extends Modal {
       this.fd.intraTime = (e.target as HTMLInputElement).value;
     });
 
+    this.buildEventSpanField(body, t);
+
     // Дополнительные настройки (Спойлер)
     const advWrap = body.createDiv('sr-adv-wrap');
     this.addAdvToggle(advWrap, t.advSettings, (content) => {
@@ -351,6 +420,93 @@ export class AddReminderModal extends Modal {
 
     this.buildEmojiField(body, t);
     this.buildRemindBeforeField(body, t);
+  }
+
+  private eventSpanStartTime(): string {
+    if (this.fd.mode === 'once') {
+      return this.fd.specificDate ? this.fd.specificDate.slice(11, 16) : '09:00';
+    }
+    return this.fd.isIntraDay ? this.fd.timeFrom || '00:00' : this.fd.intraTime || '09:00';
+  }
+
+  private buildEventSpanField(parent: HTMLElement, t: Strings): void {
+    const g = parent.createDiv('sr-field-group sr-event-span-group');
+    g.createEl('label', { cls: 'sr-label', text: t.fieldEventSpan });
+    const inner = g.createDiv('sr-event-span');
+
+    const render = (): void => {
+      inner.empty();
+      this.renderEventSpanInner(inner, t, render);
+    };
+    render();
+  }
+
+  private renderEventSpanInner(inner: HTMLElement, t: Strings, rerender: () => void): void {
+    this.addToggle(
+      inner,
+      t.toggleAllDay,
+      'allDay',
+      (c) => {
+        c.createSpan({ cls: 'sr-hint', text: t.hintAllDay });
+        const row = c.createDiv('sr-time-row');
+
+        const gS = row.createDiv('sr-field-group');
+        gS.createEl('label', { cls: 'sr-label', text: t.fieldAllDayStart });
+        const inS = gS.createEl('input', { cls: 'sr-input sr-input--time', type: 'date' });
+        inS.value = this.fd.allDayStartDate;
+        inS.addEventListener('change', (e) => {
+          this.fd.allDayStartDate = (e.target as HTMLInputElement).value;
+        });
+
+        const gE = row.createDiv('sr-field-group');
+        gE.createEl('label', { cls: 'sr-label', text: t.fieldAllDayEnd });
+        const inE = gE.createEl('input', { cls: 'sr-input sr-input--time', type: 'date' });
+        inE.value = this.fd.allDayEndDate;
+        inE.addEventListener('change', (e) => {
+          this.fd.allDayEndDate = (e.target as HTMLInputElement).value;
+        });
+
+        c.createSpan({ cls: 'sr-hint sr-event-span-hint' });
+      },
+      () => {},
+      () => {
+        if (!this.fd.allDay) {
+          this.fd.useEndTime = false;
+        }
+        rerender();
+      },
+    );
+
+    if (this.fd.allDay) return;
+
+    this.addToggle(
+      inner,
+      t.toggleEndTime,
+      'useEndTime',
+      (c) => {
+        c.createSpan({ cls: 'sr-hint', text: t.hintEndTime });
+        const g = c.createDiv('sr-interval-row');
+        g.createEl('label', { cls: 'sr-label sr-label--inline', text: t.fieldEndTime });
+        const inE = g.createEl('input', { cls: 'sr-input sr-input--short', type: 'time' });
+        inE.value = this.fd.endTime;
+        const hint = c.createSpan({ cls: 'sr-hint sr-event-span-hint' });
+
+        const updateHint = (): void => {
+          if (!this.fd.endTime) {
+            hint.setText('');
+            return;
+          }
+          const durationMin = calcDurationMinFromTimes(this.eventSpanStartTime(), this.fd.endTime);
+          hint.setText(t.durationHint(this.eventSpanStartTime(), this.fd.endTime, Math.floor(durationMin / 1440)));
+        };
+        inE.addEventListener('change', (e) => {
+          this.fd.endTime = (e.target as HTMLInputElement).value;
+          updateHint();
+        });
+        updateHint();
+      },
+      () => {},
+    );
   }
 
   private buildRepeatDynamic(area: HTMLElement, t: Strings): void {
@@ -763,6 +919,7 @@ export class AddReminderModal extends Modal {
     fdKey: BoolFormDataKey,
     buildOn: (c: HTMLElement) => void,
     buildOff?: (c: HTMLElement) => void,
+    onChange?: () => void,
   ): void {
     const isActive = this.fd[fdKey];
     const block = parent.createDiv('sr-toggle-block' + (isActive ? ' sr-toggle-block--open' : ''));
@@ -787,6 +944,7 @@ export class AddReminderModal extends Modal {
       } else if (buildOff) {
         buildOff(content);
       }
+      if (onChange) onChange();
     });
   }
 
@@ -825,6 +983,8 @@ export class AddReminderModal extends Modal {
             remindBefore: [],
             emoji: DEFAULT_EMOJI,
             urls: [],
+            durationMin: null,
+            allDay: false,
             nextTrigger: null,
             completedAt: null,
             nagSilencedUntil: null,
@@ -879,6 +1039,8 @@ export class AddReminderModal extends Modal {
     r.nagMode = false;
     r.nagIntervalMin = null;
     r.emoji = d.emoji || DEFAULT_EMOJI;
+    r.durationMin = null;
+    r.allDay = false;
 
     if (d.mode === 'once') {
       if (!d.specificDate) {
@@ -957,6 +1119,35 @@ export class AddReminderModal extends Modal {
         r.intraDayMode = 'single';
         r.intraDayTime = d.intraTime;
       }
+    }
+
+    if (d.allDay) {
+      if (!d.allDayStartDate) {
+        new Notice(t.errNoDate);
+        return;
+      }
+      if (!d.allDayEndDate) {
+        new Notice(t.errEndTimeRequired);
+        return;
+      }
+      const durationMin = calcDurationMinFromDates(d.allDayStartDate, d.allDayEndDate);
+      if (durationMin < 0) {
+        new Notice(t.errAllDayEndBeforeStart);
+        return;
+      }
+      r.allDay = true;
+      r.durationMin = durationMin;
+    } else if (d.useEndTime) {
+      if (!d.endTime) {
+        new Notice(t.errEndTimeRequired);
+        return;
+      }
+      const durationMin = calcDurationMinFromTimes(this.eventSpanStartTime(), d.endTime);
+      if (durationMin < 1) {
+        new Notice(t.errDurationMin1);
+        return;
+      }
+      r.durationMin = durationMin;
     }
 
     r.nextTrigger = calcNextTrigger(r, now);

@@ -3,6 +3,7 @@ export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
 export type RemindBeforeUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
 export type GroupBy = 'none' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
 export type Language = 'auto' | 'en' | 'ru';
+export type CalendarViewMode = 'day' | 'multi';
 
 export interface RemindBeforeEntry {
   value: number;
@@ -42,6 +43,10 @@ export interface Reminder {
   // ── Напомнить за X до срабатывания ──────────────────────────────────────────
   remindBefore: RemindBeforeEntry[];
 
+  // ── Длительность и весь день (только отображение в календаре) ──────────────
+  durationMin?: number | null;
+  allDay?: boolean;
+
   // ── Эмодзи и описание напоминания ──────────────────────────────────────────
   emoji: string;
   description?: string;
@@ -61,6 +66,11 @@ export interface PluginSettings {
   activeTab: 'all' | 'active' | 'done';
   groupBy: GroupBy;
   pruneCompletedDays: number;
+  calendarDayStartHour: number;
+  calendarDayEndHour: number;
+  calendarRowMinutes: number;
+  calendarAutoScrollNow: boolean;
+  calendarWeekDays: number;
 }
 
 export interface CodeBlockConfig {
@@ -69,6 +79,7 @@ export interface CodeBlockConfig {
   showHeader?: boolean;
   showTabs?: boolean;
   title?: string;
+  view?: CalendarViewMode;
 }
 
 export const DEFAULT_EMOJI = '⏰';
@@ -80,6 +91,11 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   activeTab: 'all',
   groupBy: 'none',
   pruneCompletedDays: 3,
+  calendarDayStartHour: 0,
+  calendarDayEndHour: 24,
+  calendarRowMinutes: 30,
+  calendarAutoScrollNow: true,
+  calendarWeekDays: 3,
 };
 
 /** Legacy format for backward compatibility (pre-v1.0.0). Migrated via migrateLegacyReminder(). */

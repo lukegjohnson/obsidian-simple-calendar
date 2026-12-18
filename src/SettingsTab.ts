@@ -1,4 +1,13 @@
-import { App, ButtonComponent, DropdownComponent, Notice, PluginSettingTab, Setting, TextComponent } from 'obsidian';
+import {
+  App,
+  ButtonComponent,
+  DropdownComponent,
+  Notice,
+  PluginSettingTab,
+  Setting,
+  TextComponent,
+  ToggleComponent,
+} from 'obsidian';
 import type SimpleReminderPlugin from './main';
 import { GroupBy, Language } from './types';
 
@@ -340,6 +349,78 @@ export class ReminderSettingTab extends PluginSettingTab {
         text.inputEl.type = 'number';
         text.inputEl.min = '0';
         text.inputEl.addClass('sr-number-input');
+      });
+
+    new Setting(el).setName(t.secCalendar).setHeading();
+
+    new Setting(el)
+      .setName(t.calendarDayStartHourName)
+      .setDesc(t.calendarDayStartHourDesc)
+      .addText((text: TextComponent): void => {
+        text.setValue(String(this.plugin.settings.calendarDayStartHour));
+        text.onChange((raw: string): void => {
+          const v = parseInt(raw, 10);
+          if (!isNaN(v)) {
+            void this.plugin.applyCalendarSettings({ calendarDayStartHour: v });
+          }
+        });
+        text.inputEl.type = 'number';
+        text.inputEl.min = '0';
+        text.inputEl.max = '23';
+        text.inputEl.addClass('sr-number-input');
+      });
+
+    new Setting(el)
+      .setName(t.calendarDayEndHourName)
+      .setDesc(t.calendarDayEndHourDesc)
+      .addText((text: TextComponent): void => {
+        text.setValue(String(this.plugin.settings.calendarDayEndHour));
+        text.onChange((raw: string): void => {
+          const v = parseInt(raw, 10);
+          if (!isNaN(v)) {
+            void this.plugin.applyCalendarSettings({ calendarDayEndHour: v });
+          }
+        });
+        text.inputEl.type = 'number';
+        text.inputEl.min = '1';
+        text.inputEl.max = '24';
+        text.inputEl.addClass('sr-number-input');
+      });
+
+    new Setting(el)
+      .setName(t.calendarRowMinutesName)
+      .setDesc(t.calendarRowMinutesDesc)
+      .addDropdown((drop: DropdownComponent): void => {
+        drop.addOption('15', '15');
+        drop.addOption('30', '30');
+        drop.addOption('60', '60');
+        drop.setValue(String(this.plugin.settings.calendarRowMinutes));
+        drop.onChange((val: string): void => {
+          void this.plugin.applyCalendarSettings({ calendarRowMinutes: parseInt(val, 10) });
+        });
+      });
+
+    new Setting(el)
+      .setName(t.calendarWeekDaysName)
+      .setDesc(t.calendarWeekDaysDesc)
+      .addDropdown((drop: DropdownComponent): void => {
+        drop.addOption('3', '3');
+        drop.addOption('5', '5');
+        drop.addOption('7', '7');
+        drop.setValue(String(this.plugin.settings.calendarWeekDays));
+        drop.onChange((val: string): void => {
+          void this.plugin.applyCalendarSettings({ calendarWeekDays: parseInt(val, 10) });
+        });
+      });
+
+    new Setting(el)
+      .setName(t.calendarAutoScrollNowName)
+      .setDesc(t.calendarAutoScrollNowDesc)
+      .addToggle((toggle: ToggleComponent): void => {
+        toggle.setValue(this.plugin.settings.calendarAutoScrollNow);
+        toggle.onChange((val: boolean): void => {
+          void this.plugin.applyCalendarSettings({ calendarAutoScrollNow: val });
+        });
       });
 
     new Setting(el)
