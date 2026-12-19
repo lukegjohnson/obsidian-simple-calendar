@@ -1,5 +1,5 @@
 import { Modal } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { AddReminderModal } from './AddReminderModal';
 import { CalendarModal } from './CalendarModal';
 import { ReminderViewModal } from './ReminderViewModal';
@@ -26,7 +26,7 @@ export function confirmModal(app: import('obsidian').App, message: string, t: St
 
 export interface ReminderWidgetOptions {
   containerEl: HTMLElement;
-  plugin: SimpleReminderPlugin;
+  plugin: SimpleCalendarPlugin;
   initialTab?: TabId;
   groupBy?: GroupBy;
   showHeader?: boolean;
@@ -38,7 +38,7 @@ export interface ReminderWidgetOptions {
 
 export class ReminderWidget {
   private containerEl: HTMLElement;
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private currentTab: TabId;
   private groupBy?: GroupBy;
   private showHeader: boolean;

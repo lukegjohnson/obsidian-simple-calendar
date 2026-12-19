@@ -1,4 +1,4 @@
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { AddReminderModal } from './AddReminderModal';
 import { CalendarModal } from './CalendarModal';
 import { ReminderViewModal } from './ReminderViewModal';
@@ -17,7 +17,7 @@ import {
 
 export interface CalendarWidgetOptions {
   containerEl: HTMLElement;
-  plugin: SimpleReminderPlugin;
+  plugin: SimpleCalendarPlugin;
   initialView?: CalendarViewMode;
   initialDate?: Date;
   title?: string;
@@ -40,7 +40,7 @@ function pad2(n: number): string {
 
 export class CalendarWidget {
   private containerEl: HTMLElement;
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private view: CalendarViewMode;
   private cursor: Date;
   private title?: string;

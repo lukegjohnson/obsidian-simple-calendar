@@ -1,6 +1,6 @@
 import { Reminder, RepeatUnit, RemindBeforeUnit, DEFAULT_EMOJI } from './types';
 import { generateId, calcNextTrigger, calcRemindBeforeTriggers } from './utils';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 
 export interface OnceOptions {
   type: 'once';
@@ -55,7 +55,7 @@ type EventCallback<E extends ReminderEvent> = E extends 'reminder-removed'
   ? (id: string) => void
   : (info: ReminderInfo) => void;
 
-export interface SimpleReminderAPI {
+export interface SimpleCalendarAPI {
   readonly version: string;
   addReminder(options: AddReminderOptions): string;
   removeReminder(id: string): boolean;
@@ -85,12 +85,12 @@ function toInfo(r: Reminder): ReminderInfo {
   };
 }
 
-export class SimpleReminderAPIImpl implements SimpleReminderAPI {
+export class SimpleCalendarAPIImpl implements SimpleCalendarAPI {
   readonly version = '1.1.0';
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private listeners: Map<ReminderEvent, Set<(...args: unknown[]) => void>> = new Map();
 
-  constructor(plugin: SimpleReminderPlugin) {
+  constructor(plugin: SimpleCalendarPlugin) {
     this.plugin = plugin;
   }
 

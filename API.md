@@ -1,26 +1,28 @@
 # Simple Reminder — API для разработчиков плагинов
 
-Плагин **Simple Reminder** предоставляет публичный API, который позволяет другим плагинам добавлять, читать, изменять и удалять напоминания, а также подписываться на события жизненного цикла.
+Плагин **Simple Calendar** (id `obsidian-simple-calendar`, предыдущее название — `simple-reminder`) предоставляет публичный API, который позволяет другим плагинам добавлять, читать, изменять и удалять напоминания, а также подписываться на события жизненного цикла.
 
 ---
 
 ## Доступ к API
 
 ```typescript
-const sr = (app as any).plugins.plugins['simple-reminder'];
+const sr =
+  (app as any).plugins.plugins['obsidian-simple-calendar'] ??
+  (app as any).plugins.plugins['simple-reminder'];
 if (!sr?.api) {
-  new Notice('Simple Reminder не установлен или отключён');
+  new Notice('Simple Calendar не установлен или отключён');
   return;
 }
-const api = sr.api; // SimpleReminderAPI
+const api = sr.api; // SimpleCalendarAPI
 ```
 
-Рекомендуется проверять наличие API перед каждым использованием — плагин может быть отключён.
+Рекомендуется проверять наличие API перед каждым использованием — плагин может быть отключён. Второй вариант в цепочке нужен для обратной совместимости со старым плагином `simple-reminder`, если он всё ещё установлен.
 
 Для типов подключи `api.ts` как **type-only импорт** (файл не нужен в рантайме):
 
 ```typescript
-import type { SimpleReminderAPI, AddReminderOptions, ReminderInfo } from 'путь/к/simple-reminder/src/api';
+import type { SimpleCalendarAPI, AddReminderOptions, ReminderInfo } from 'путь/к/obsidian-simple-calendar/src/api';
 ```
 
 ---
@@ -269,10 +271,10 @@ export default class MyPlugin extends Plugin {
 
 ```typescript
 import { Plugin, Notice } from 'obsidian';
-import type { SimpleReminderAPI } from 'путь/к/api';
+import type { SimpleCalendarAPI } from 'путь/к/api';
 
 export default class MyIntegrationPlugin extends Plugin {
-  private api: SimpleReminderAPI | null = null;
+  private api: SimpleCalendarAPI | null = null;
   private unsubs: Array<() => void> = [];
 
   async onload() {
@@ -281,15 +283,17 @@ export default class MyIntegrationPlugin extends Plugin {
   }
 
   private connectAPI() {
-    const sr = (app as any).plugins.plugins['simple-reminder'];
+    const sr =
+      (app as any).plugins.plugins['obsidian-simple-calendar'] ??
+      (app as any).plugins.plugins['simple-reminder'];
     if (!sr?.api) {
-      console.warn('Simple Reminder не найден');
+      console.warn('Simple Calendar не найден');
       return;
     }
 
     const [major] = (sr.api.version as string).split('.').map(Number);
     if (major !== 1) {
-      new Notice('Несовместимая версия Simple Reminder');
+      new Notice('Несовместимая версия Simple Calendar');
       return;
     }
 
@@ -336,6 +340,6 @@ export default class MyIntegrationPlugin extends Plugin {
 |---|---|---|
 | 1.0.0 | 1.0.0 | Первый релиз |
 | 1.1.0 | 1.1.0 | Добавлены remindBefore, emoji, события |
-| 1.15.0 | 1.1.0 | Добавлены необязательные поля календаря `durationMin` и `allDay` (обратно совместимо, версия API не менялась) |
+| 1.15.0 | 1.1.0 | Добавлены необязательные поля календаря `durationMin` и `allDay`; плагин переименован в `obsidian-simple-calendar` (id изменён, схема данных и методы API не изменились) |
 
 При ломающих изменениях мажорная версия будет увеличена. Патч-версия (1.1.**x**) — только баги, обратно совместимо.

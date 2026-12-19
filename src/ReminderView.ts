@@ -1,14 +1,14 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { ReminderWidget } from './ReminderWidget';
 
 export const VIEW_TYPE_REMINDER = 'simple-reminder-view';
 
 export class ReminderView extends ItemView {
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private widget: ReminderWidget;
 
-  constructor(leaf: WorkspaceLeaf, plugin: SimpleReminderPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: SimpleCalendarPlugin) {
     super(leaf);
     this.plugin = plugin;
     this.widget = new ReminderWidget({

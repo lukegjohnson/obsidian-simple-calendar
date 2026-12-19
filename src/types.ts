@@ -71,6 +71,7 @@ export interface PluginSettings {
   calendarRowMinutes: number;
   calendarAutoScrollNow: boolean;
   calendarWeekDays: number;
+  legacyImported: boolean;
 }
 
 export interface CodeBlockConfig {
@@ -96,6 +97,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   calendarRowMinutes: 30,
   calendarAutoScrollNow: true,
   calendarWeekDays: 3,
+  legacyImported: false,
 };
 
 /** Legacy format for backward compatibility (pre-v1.0.0). Migrated via migrateLegacyReminder(). */

@@ -16,6 +16,8 @@ import {
   formatGroupLabel,
   groupReminders,
   parseCodeBlockConfig,
+  mergeImportedReminders,
+  parseLegacySettings,
   calcDurationMinFromTimes,
   calcDurationMinFromDates,
   calendarDayCount,
@@ -1859,5 +1861,69 @@ describe('formatScheduleSummary — duration and all-day', () => {
   it('does not crash with missing fields', () => {
     const r = makeReminder({ type: 'once', specificTs: null });
     expect(formatScheduleSummary(r, tEn).mainText).toBeTruthy();
+  });
+});
+
+describe('mergeImportedReminders', () => {
+  it('adds every incoming reminder when nothing exists', () => {
+    const a = makeReminder({ id: 'a' });
+    const b = makeReminder({ id: 'b' });
+    const res = mergeImportedReminders([], [a, b]);
+    expect(res.added).toBe(2);
+    expect(res.reminders.map((r) => r.id)).toEqual(['a', 'b']);
+  });
+
+  it('skips reminders whose id already exists', () => {
+    const existing = makeReminder({ id: 'a', title: 'Local' });
+    const incoming = makeReminder({ id: 'a', title: 'Imported' });
+    const res = mergeImportedReminders([existing], [incoming]);
+    expect(res.added).toBe(0);
+    expect(res.reminders).toHaveLength(1);
+    expect(res.reminders[0].title).toBe('Local');
+  });
+
+  it('keeps existing order and appends new ones', () => {
+    const res = mergeImportedReminders(
+      [makeReminder({ id: 'a' })],
+      [makeReminder({ id: 'c' }), makeReminder({ id: 'b' }), makeReminder({ id: 'a' })],
+    );
+    expect(res.added).toBe(2);
+    expect(res.reminders.map((r) => r.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('does not mutate the existing array', () => {
+    const existing = [makeReminder({ id: 'a' })];
+    mergeImportedReminders(existing, [makeReminder({ id: 'b' })]);
+    expect(existing).toHaveLength(1);
+  });
+
+  it('ignores malformed entries', () => {
+    const res = mergeImportedReminders([], [null as any, { id: 1 } as any, makeReminder({ id: 'ok' })]);
+    expect(res.added).toBe(1);
+  });
+
+  it('does not add duplicates within the incoming batch', () => {
+    const res = mergeImportedReminders([], [makeReminder({ id: 'a' }), makeReminder({ id: 'a' })]);
+    expect(res.added).toBe(1);
+  });
+});
+
+describe('parseLegacySettings', () => {
+  it('parses a legacy settings payload with reminders', () => {
+    const raw = JSON.stringify({ reminders: [{ id: '1', type: 'specific', specificTs: 1000 }], language: 'ru' });
+    const parsed = parseLegacySettings(raw);
+    expect(parsed?.reminders).toHaveLength(1);
+    expect(parsed?.language).toBe('ru');
+  });
+
+  it('returns null for null, invalid JSON, arrays and payloads without reminders', () => {
+    expect(parseLegacySettings(null)).toBeNull();
+    expect(parseLegacySettings('not json')).toBeNull();
+    expect(parseLegacySettings('[]')).toBeNull();
+    expect(parseLegacySettings(JSON.stringify({ language: 'en' }))).toBeNull();
+  });
+
+  it('accepts an empty reminders array', () => {
+    expect(parseLegacySettings(JSON.stringify({ reminders: [] }))).toEqual({ reminders: [] });
   });
 });

@@ -1,5 +1,5 @@
 import { App, Modal } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { Reminder, DEFAULT_EMOJI } from './types';
 import { isValidDay } from './utils';
 import { AddReminderModal } from './AddReminderModal';
@@ -11,13 +11,13 @@ function monFirstPos(jsDay: number): number {
 }
 
 export class CalendarModal extends Modal {
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private viewMonth: number | null;
   private selYear: number;
   private selMonth: number;
   private selDay: number | null;
 
-  constructor(app: App, plugin: SimpleReminderPlugin) {
+  constructor(app: App, plugin: SimpleCalendarPlugin) {
     super(app);
     this.plugin = plugin;
     const now = new Date();

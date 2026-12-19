@@ -42,7 +42,7 @@ describe('getStrings — English', () => {
   const en = getStrings('en');
 
   it('has plugin name', () => {
-    expect(en.pluginName).toBe('Simple Reminder');
+    expect(en.pluginName).toBe('Simple Calendar');
   });
 
   it('has add button text', () => {
@@ -123,7 +123,7 @@ describe('getStrings — Russian', () => {
   const ru = getStrings('ru');
 
   it('has plugin name', () => {
-    expect(ru.pluginName).toBe('Simple Reminder');
+    expect(ru.pluginName).toBe('Простой календарь');
   });
 
   it('has add button text', () => {

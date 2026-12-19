@@ -1,14 +1,14 @@
 import { MarkdownRenderChild } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { CalendarWidget } from './CalendarWidget';
 import { parseCodeBlockConfig } from './utils';
 
 export class CalendarCodeBlockChild extends MarkdownRenderChild {
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private widget: CalendarWidget;
   private unregister: (() => void) | null = null;
 
-  constructor(containerEl: HTMLElement, plugin: SimpleReminderPlugin, source: string) {
+  constructor(containerEl: HTMLElement, plugin: SimpleCalendarPlugin, source: string) {
     super(containerEl);
     this.plugin = plugin;
     const config = parseCodeBlockConfig(source);

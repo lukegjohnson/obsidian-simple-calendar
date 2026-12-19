@@ -1,12 +1,13 @@
 {
-  "name": "simple-reminder",
+  "name": "obsidian-simple-calendar",
   "version": "1.15.0",
   "type": "module",
-  "description": "Simple Reminder plugin for Obsidian — system notifications with interval, one-shot and scheduled types.",
+  "description": "Simple Calendar plugin for Obsidian \u2014 day-planner calendar with reminders, system notifications, and Simple Reminder data import.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
+    "deploy": "node scripts/deploy.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
@@ -16,7 +17,9 @@
   "keywords": [
     "obsidian",
     "reminder",
-    "notification"
+    "calendar",
+    "notification",
+    "planner"
   ],
   "devDependencies": {
     "@types/node": "^20.0.0",

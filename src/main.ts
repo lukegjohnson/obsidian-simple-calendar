@@ -1,4 +1,4 @@
-import { Editor, Notice, Plugin } from 'obsidian';
+import { Editor, MarkdownPostProcessorContext, Notice, Plugin } from 'obsidian';
 import { PluginSettings, Reminder, DEFAULT_SETTINGS, DEFAULT_EMOJI, RemindBeforeEntry } from './types';
 import { ReminderView, VIEW_TYPE_REMINDER } from './ReminderView';
 import { CalendarView, VIEW_TYPE_CALENDAR } from './CalendarView';
@@ -14,21 +14,26 @@ import {
   calcRemindBeforeTriggers,
   isWikiLink,
   isExternalUrl,
+  mergeImportedReminders,
+  parseLegacySettings,
 } from './utils';
 import { getStrings, Strings } from './i18n';
-import { SimpleReminderAPIImpl } from './api';
+import { SimpleCalendarAPIImpl } from './api';
 
-export default class SimpleReminderPlugin extends Plugin {
+export const LEGACY_PLUGIN_IDS = ['simple-reminder', 'obsidian-simple-reminder'];
+
+export default class SimpleCalendarPlugin extends Plugin {
   settings!: PluginSettings;
   reminders!: Reminder[];
   t!: Strings;
-  api!: SimpleReminderAPIImpl;
+  api!: SimpleCalendarAPIImpl;
 
   private checkTimer: number | null = null;
   private lastPruneTime: number = 0;
   private isChecking: boolean = false;
   private activeCodeBlocks: Set<() => void> = new Set();
   private activeCalendarCodeBlocks: Set<{ refresh: () => void; toggle: () => void }> = new Set();
+  private legacyImported = false;
 
   get allReminders(): Reminder[] {
     return this.reminders;
@@ -53,33 +58,37 @@ export default class SimpleReminderPlugin extends Plugin {
     await this.loadSettings();
     this.refreshStrings();
 
-    this.api = new SimpleReminderAPIImpl(this);
+    this.api = new SimpleCalendarAPIImpl(this);
 
     this.registerView(VIEW_TYPE_REMINDER, (leaf) => new ReminderView(leaf, this));
     this.registerView(VIEW_TYPE_CALENDAR, (leaf) => new CalendarView(leaf, this));
 
-    this.registerMarkdownCodeBlockProcessor('simple-reminder', (source, el, ctx) => {
-      const child = new ReminderCodeBlockChild(el, this, source);
-      ctx.addChild(child);
-    });
+    const renderList = (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): void => {
+      ctx.addChild(new ReminderCodeBlockChild(el, this, source));
+    };
+    const renderCalendar = (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): void => {
+      ctx.addChild(new CalendarCodeBlockChild(el, this, source));
+    };
 
-    this.registerMarkdownCodeBlockProcessor('simple-reminder-calendar', (source, el, ctx) => {
-      const child = new CalendarCodeBlockChild(el, this, source);
-      ctx.addChild(child);
-    });
+    this.registerMarkdownCodeBlockProcessor('simple-reminder', renderList);
+    this.registerMarkdownCodeBlockProcessor('simple-reminder-list', renderList);
+    this.registerMarkdownCodeBlockProcessor('simple-calendar-list', renderList);
+
+    this.registerMarkdownCodeBlockProcessor('simple-reminder-calendar', renderCalendar);
+    this.registerMarkdownCodeBlockProcessor('simple-calendar', renderCalendar);
 
     this.addRibbonIcon('bell', this.t.pluginName, () => this.activateView());
     this.addRibbonIcon('calendar', this.t.openCalendarPanelName, () => this.activateCalendarView());
 
     this.addCommand({
       id: 'open-panel',
-      name: 'Open reminder panel',
+      name: this.cmd(this.t.openPanelName),
       callback: () => this.activateView(),
     });
 
     this.addCommand({
       id: 'add-reminder',
-      name: 'Add new reminder',
+      name: this.cmd(this.t.addReminderName),
       callback: () =>
         new AddReminderModal(this.app, this, () => {
           this.refreshView();
@@ -89,7 +98,7 @@ export default class SimpleReminderPlugin extends Plugin {
 
     this.addCommand({
       id: 'insert-widget',
-      name: 'Insert reminder widget',
+      name: this.cmd(this.t.insertWidgetName),
       editorCallback: (editor: Editor) => {
         const cursor = editor.getCursor();
         const line = editor.getLine(cursor.line);
@@ -100,13 +109,13 @@ export default class SimpleReminderPlugin extends Plugin {
 
     this.addCommand({
       id: 'open-calendar-panel',
-      name: this.t.openCalendarPanelName,
+      name: this.cmd(this.t.openCalendarPanelName),
       callback: () => this.activateCalendarView(),
     });
 
     this.addCommand({
       id: 'insert-calendar-widget',
-      name: this.t.insertCalendarName,
+      name: this.cmd(this.t.insertCalendarName),
       editorCallback: (editor: Editor) => {
         const cursor = editor.getCursor();
         const line = editor.getLine(cursor.line);
@@ -118,14 +127,23 @@ export default class SimpleReminderPlugin extends Plugin {
 
     this.addCommand({
       id: 'switch-calendar-view',
-      name: this.t.switchCalendarViewName,
+      name: this.cmd(this.t.switchCalendarViewName),
       callback: () => this.switchCalendarView(),
+    });
+
+    this.addCommand({
+      id: 'import-from-simple-reminder',
+      name: this.cmd(this.t.legacyImportName),
+      callback: () => {
+        void this.importFromLegacyPlugin();
+      },
     });
 
     this.addSettingTab(new ReminderSettingTab(this.app, this));
     this.requestNotificationPermission(false);
 
     this.app.workspace.onLayoutReady(async () => {
+      await this.autoImportFromLegacy();
       await this.checkReminders();
       this.startCheckLoop();
     });
@@ -143,6 +161,69 @@ export default class SimpleReminderPlugin extends Plugin {
       this.normalizeReminder(migrateLegacyReminder(r)),
     );
     this.pruneOldCompleted();
+  }
+
+  private cmd(name: string): string {
+    return `${this.t.pluginName}: ${name}`;
+  }
+
+  private legacyDataPath(pluginId: string): string {
+    return `.obsidian/plugins/${pluginId}/data.json`;
+  }
+
+  private async readLegacySettings(): Promise<Partial<PluginSettings> | null> {
+    const adapter = this.app.vault.adapter;
+    for (const id of LEGACY_PLUGIN_IDS) {
+      if (id === this.manifest.id) continue;
+      const path = this.legacyDataPath(id);
+      try {
+        if (!(await adapter.exists(path))) continue;
+        const parsed = parseLegacySettings(await adapter.read(path));
+        if (parsed) return parsed;
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  async importFromLegacyPlugin(): Promise<number> {
+    return this.runLegacyImport(false);
+  }
+
+  private async runLegacyImport(silent: boolean): Promise<number> {
+    const legacy = await this.readLegacySettings();
+    if (!legacy) {
+      if (!silent) new Notice(this.t.legacyImportNone);
+      return 0;
+    }
+
+    const incoming = (Array.isArray(legacy.reminders) ? legacy.reminders : []).map((r) =>
+      this.normalizeReminder(migrateLegacyReminder(r)),
+    );
+    const merged = mergeImportedReminders(this.reminders, incoming);
+    if (merged.added === 0) {
+      if (!silent) new Notice(this.t.legacyImportNone);
+      return 0;
+    }
+
+    this.reminders = merged.reminders;
+    this.legacyImported = true;
+    this.settings.legacyImported = true;
+    await this.saveSettings();
+    this.refreshView();
+    new Notice(this.t.legacyImportDone(merged.added));
+    return merged.added;
+  }
+
+  private async autoImportFromLegacy(): Promise<void> {
+    if (this.settings.legacyImported || this.reminders.length > 0) return;
+    const added = await this.runLegacyImport(true);
+    if (added > 0) {
+      this.legacyImported = true;
+      this.settings.legacyImported = true;
+      await this.saveSettings();
+    }
   }
 
   private normalizeReminder(r: Reminder): Reminder {

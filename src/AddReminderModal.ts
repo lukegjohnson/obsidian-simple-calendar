@@ -1,5 +1,5 @@
 import { App, Modal, Notice } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { RepeatUnit, Reminder, RemindBeforeUnit, DEFAULT_EMOJI } from './types';
 import { EMOJIS } from './emojis';
 import {
@@ -218,7 +218,7 @@ function defaultFD(initialDate?: Date, initialAllDay = false): FormData {
 }
 
 export class AddReminderModal extends Modal {
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
   private onSave: () => void;
   private existing: Reminder | null;
   private fd: FormData;
@@ -227,7 +227,7 @@ export class AddReminderModal extends Modal {
 
   constructor(
     app: App,
-    plugin: SimpleReminderPlugin,
+    plugin: SimpleCalendarPlugin,
     onSave: () => void,
     existing?: Reminder | null,
     initialDate?: Date,

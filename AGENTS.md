@@ -1,8 +1,10 @@
-# AGENTS.md — Obsidian Simple Reminder
+# AGENTS.md — Obsidian Simple Calendar
 
 ## Project overview
 
-Obsidian plugin that manages a reminder list with system notifications. Supports one-shot, daily/weekly/monthly/yearly recurring reminders with intra-day single-time or interval modes.
+Obsidian plugin (id `obsidian-simple-calendar`) that renders reminders as a day-planner calendar and fires system notifications. Supports one-shot, daily/weekly/monthly/yearly recurring reminders with intra-day single-time or interval modes.
+
+Backwards compatible with the former `simple-reminder` plugin: same data schema, `simple-reminder` code block still registered, and a one-click import of `.obsidian/plugins/simple-reminder/data.json` (auto on first load when the plugin has no reminders of its own, plus a manual command/settings button). Never break that compatibility surface: plugin id, data schema, `simple-reminder` code block name, and command ids are all part of the public contract.
 
 Completed one-shot reminders are auto-deleted after 3 days unless re-opened. Each reminder can have a custom emoji icon and an optional "remind before" pre-alert.
 
@@ -19,6 +21,7 @@ Completed one-shot reminders are auto-deleted after 3 days unless re-opened. Eac
 ```bash
 npm run dev          # watch mode with inline sourcemaps
 npm run build        # typecheck + production build (minified)
+npm run deploy -- /path/to/vault   # copy dist/ into a vault plugin folder (or set OBSIDIAN_VAULT)
 npm test             # run unit tests once
 npm run test:watch   # run tests in watch mode
 npm run lint         # check code quality
@@ -32,7 +35,7 @@ npm run format       # format code with Prettier
 
 ```
 src/
-  main.ts              — Plugin entry: lifecycle, check loop, notifications, view management, pruning, code block processor
+  main.ts              — Plugin entry (SimpleCalendarPlugin): lifecycle, check loop, notifications, view management, pruning, code block processors, legacy import
   types.ts             — Reminder, PluginSettings, LegacyReminder, CodeBlockConfig interfaces + defaults
   utils.ts             — Pure functions: generateId, fmtDate, calcNextTrigger, advanceTrigger, migrateLegacyReminder, pruneOldCompleted, parseCodeBlockConfig, calendar geometry (buildCalendarEvents, layoutOverlaps, eventSpan, occurrencesForDay)
   api.ts               — Public API for other plugins (add/remove/get reminders, event system)
@@ -48,8 +51,10 @@ src/
   CalendarModal.ts     — Calendar overview modal
   SettingsTab.ts       — Obsidian PluginSettingTab
   emojis.ts            — Emoji categories and selection list
+scripts/
+  deploy.mjs           — Copies dist/ into <vault>/.obsidian/plugins/obsidian-simple-calendar/
 tests/
-  utils.test.ts        — Tests for scheduling, migration, helpers, remindBefore, calendar geometry, parseCodeBlockConfig
+  utils.test.ts        — Tests for scheduling, migration, helpers, remindBefore, calendar geometry, legacy import, parseCodeBlockConfig
   i18n.test.ts         — Tests for i18n strings, EN/RU consistency
 dist/                  — Build output (main.js, manifest.json, styles.css) — gitignored
 ```
@@ -121,6 +126,14 @@ dist/                  — Build output (main.js, manifest.json, styles.css) —
 - If notification clicked, event date has arrived (`now >= eventDate`), and `nagMode` is false: marked as completed (`checked = true`, `completedAt = now`, clears triggers)
 - For repeat reminders with `nagMode`: silences nag until next trigger
 
+### Naming and compatibility surface
+
+- Plugin id / manifest id / vault folder: `obsidian-simple-calendar`; display name comes from `t.pluginName`
+- Command **ids** are stable (`open-panel`, `add-reminder`, `insert-widget`, …) — only display names are prefixed with the plugin name via `cmd()`
+- Code blocks: `simple-reminder` + `simple-reminder-list` + `simple-calendar-list` render the reminder list; `simple-calendar` + `simple-reminder-calendar` render the calendar
+- Public API interface/class: `SimpleCalendarAPI` / `SimpleCalendarAPIImpl`; API version stays `1.1.0` while changes are additive
+- Legacy import: `readLegacySettings()` scans `LEGACY_PLUGIN_IDS` paths, `parseLegacySettings()` validates, `mergeImportedReminders()` dedupes by id; `settings.legacyImported` guards the automatic run
+
 ### Calendar (day-planner)
 - `CalendarWidget` renders any range of reminders as an hour grid; pure geometry lives in `utils.ts`
 - `Reminder.durationMin` (minutes) and `Reminder.allDay` are **display-only** — they never affect triggers, nagging, or completion
@@ -137,7 +150,7 @@ dist/                  — Build output (main.js, manifest.json, styles.css) —
 
 Tests cover the critical scheduling logic in `utils.ts` and i18n dictionaries. **All business logic (pure functions in utils.ts) must be covered by unit tests.**
 
-**`tests/utils.test.ts`** (193 tests):
+**`tests/utils.test.ts`** (202 tests):
 - `generateId` — uniqueness, format
 - `mondayOf` — all edge cases (Mon-Sun, time reset, immutability)
 - `calcNextTrigger` — once (future/past/null/equal), daily/weekly/monthly/yearly with step > 1, interval mode, overnight windows, end dates, malformed inputs, null fields

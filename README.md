@@ -1,8 +1,10 @@
-# Obsidian Simple Reminder
+# Obsidian Simple Calendar
 
 [English](#features) | [Русский](#возможности)
 
-An Obsidian plugin for managing a reminder list with system notifications. Create tasks, schedule recurring reminders, embed interactive widgets directly in your notes, and never miss a deadline.
+An Obsidian plugin that turns your reminders into a day-planner calendar with system notifications. Create tasks, schedule recurring reminders, view them on an hour-by-hour timeline, embed interactive widgets directly in your notes, and never miss a deadline.
+
+> **Coming from [Simple Reminder](#migrating-from-simple-reminder)?** Simple Calendar is a drop-in successor: your reminders, code blocks and settings keep working. Import them in one click from plugin settings.
 
 ---
 
@@ -29,13 +31,14 @@ An Obsidian plugin for managing a reminder list with system notifications. Creat
   - Annual and monthly calendar modal with quick navigation, reminder indicators, and day schedule
   - Add reminders directly from the month view with the compact `+` button
   - Click any reminder in the calendar list to edit it directly
-- **Day-Planner Calendar** (`simple-reminder-calendar`) — a day/timeline view of your reminders with proportional event blocks, an all-day band, a now-line and auto-scroll to the current time
+- **Day-Planner Calendar** (`simple-calendar`) — a day/timeline view of your reminders with proportional event blocks, an all-day band, a now-line and auto-scroll to the current time
   - **Day view** — a single day laid out as an hour grid; events are drawn with the correct height and offset
   - **Multi-day view** — 3, 5 or 7 day columns (Monday start) with horizontal scrolling when they don't fit
   - **Event durations & all-day** — reminders can carry an end time or a multi-day all-day span; this only affects the calendar display, never notifications
   - Tap an event to open its details, tap an empty slot to create a reminder prefilled with that date and time
-- **Markdown Code Block Widget** (`simple-reminder`) — embed interactive reminder lists inside any note with custom filtering, grouping, and headers
-- **Markdown Calendar Widget** (`simple-reminder-calendar`) — embed the day-planner calendar inside any note, in day or multi-day mode
+- **Markdown Code Block Widget** (`simple-reminder`, `simple-reminder-list`, `simple-calendar-list`) — embed interactive reminder lists inside any note with custom filtering, grouping, and headers
+- **Markdown Calendar Widget** (`simple-calendar`, alias `simple-reminder-calendar`) — embed the day-planner calendar inside any note, in day or multi-day mode
+- **Backwards compatible with Simple Reminder** — one-click import of existing reminders, identical data format, and the old `simple-reminder` code block keeps working
 - **Bilingual Interface** — English and Russian with automatic locale detection or manual selection
 - **Full Theme Compatibility** — built using Obsidian CSS variables to seamlessly match any theme
 
@@ -52,21 +55,21 @@ An Obsidian plugin for managing a reminder list with system notifications. Creat
 ### Community Plugins *(coming soon)*
 
 1. In Obsidian, go to **Settings → Community plugins → Browse**
-2. Search for **Obsidian Simple Reminder**
+2. Search for **Simple Calendar**
 3. Click **Install**, then **Enable**
 
 ### Manual Installation
 
 1. Download the latest release from [Releases](../../releases)
 2. Extract the archive containing `main.js`, `manifest.json`, and `styles.css`
-3. Copy these files into `<vault-path>/.obsidian/plugins/simple-reminder/`
-4. In Obsidian: **Settings → Community plugins** → enable **Obsidian Simple Reminder**
+3. Copy these files into `<vault-path>/.obsidian/plugins/obsidian-simple-calendar/`
+4. In Obsidian: **Settings → Community plugins** → enable **Simple Calendar**
 
 ### Via BRAT (Beta Reviewer Auto-update Tool)
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin from Community Plugins
 2. In BRAT settings, choose **BRAT: Add a beta plugin for testing**
-3. Enter the repository URL: `https://github.com/dimanchello/obsidian-simple-reminder`
+3. Enter the repository URL: `https://github.com/dimanchello/obsidian-simple-calendar`
 4. Click **Add Plugin**, then enable it in Obsidian settings
 
 ---
@@ -76,8 +79,8 @@ An Obsidian plugin for managing a reminder list with system notifications. Creat
 **Requirements:** Node.js >= 18, npm >= 9
 
 ```bash
-git clone https://github.com/dimanchello/obsidian-simple-reminder.git
-cd obsidian-simple-reminder
+git clone https://github.com/dimanchello/obsidian-simple-calendar.git
+cd obsidian-simple-calendar
 npm install
 
 # Development watch mode
@@ -85,6 +88,9 @@ npm run dev
 
 # Production build
 npm run build
+
+# Copy the build straight into a vault (see "Testing in your own vault")
+npm run deploy -- /path/to/your/vault
 
 # Run unit tests
 npm test
@@ -94,12 +100,47 @@ npm run lint
 npm run format
 ```
 
-Copy the build output from `dist/` (`main.js`, `manifest.json`, `styles.css`) to your vault's plugin directory.
+Copy the build output from `dist/` (`main.js`, `manifest.json`, `styles.css`) to your vault's plugin directory, or use `npm run deploy`.
+
+### Testing in Your Own Vault
+
+The plugin id is `obsidian-simple-calendar`, so the build must live in `<vault>/.obsidian/plugins/obsidian-simple-calendar/`.
+
+**Option A — deploy script (recommended).** Builds are copied for you; the vault is auto-detected from Obsidian's own config if you omit the path:
+
+```bash
+npm run build
+npm run deploy -- /path/to/your/vault   # or: OBSIDIAN_VAULT=/path/to/your/vault npm run deploy
+```
+
+**Option B — watch mode.** Run `npm run dev` in one terminal, then reload Obsidian after each save with `Ctrl/Cmd + P → Reload app without saving`.
+
+**Option C — symlink**, so a rebuild is picked up on reload without copying:
+
+```bash
+mkdir -p "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar"
+ln -s "$PWD/dist/main.js" "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar/main.js"
+cp manifest.json styles.css "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar/"
+```
+
+After any build: enable the plugin under **Settings → Community plugins** (turn off **Restricted mode** first) and reload Obsidian. Use a separate test vault first if you already keep reminders in it.
+
+### Migrating from Simple Reminder
+
+Simple Calendar replaces the `simple-reminder` plugin but keeps everything backwards compatible:
+
+- **Reminders import automatically.** If Simple Calendar has no reminders of its own and it finds `.obsidian/plugins/simple-reminder/data.json` in the vault, it imports them on the first load (legacy reminder formats are migrated the same way as before).
+- **Or import manually:** run **Simple Calendar: Import from Simple Reminder** or press **Import** in **Settings → Management**. Importing never overwrites existing reminders — only reminders with unknown ids are added.
+- **Copying the folder works too:** the data file format is unchanged, so copying `data.json` from `simple-reminder` into `obsidian-simple-calendar` (then reloading Obsidian) is equivalent to the import button.
+- **Existing notes keep working.** The `simple-reminder` code block is still registered, and the reminder data schema is identical.
+- **Settings** such as check interval, language, grouping and pruning are read from the imported file when it is adopted.
+
+> The old `simple-reminder` plugin and Simple Calendar can stay installed side by side; Simple Calendar never writes to the other plugin's folder.
 
 ### Project Structure
 
 ```
-simple-reminder/
+obsidian-simple-calendar/
 ├── dist/                    # Build output (copy to your Obsidian vault)
 │   ├── main.js
 │   ├── manifest.json
@@ -121,8 +162,10 @@ simple-reminder/
 ├── tests/
 │   ├── utils.test.ts        # Unit tests for scheduling, parsing, and migration
 │   └── i18n.test.ts         # Unit tests for translation dictionaries
+├── scripts/
+│   └── deploy.mjs           # Copies dist/ into a vault's plugin folder
 ├── styles.css               # Plugin stylesheet
-├── manifest.json            # Obsidian plugin manifest
+├── manifest.json            # Obsidian plugin manifest (id: obsidian-simple-calendar)
 ├── package.json
 ├── tsconfig.json
 └── esbuild.config.mjs
@@ -134,13 +177,13 @@ simple-reminder/
 
 ### Opening the Sidebar Panel
 
-Click the **bell icon** in the left ribbon or run the command **Simple Reminder: Open reminder panel** from the command palette (`Ctrl/Cmd + P`).
+Click the **bell icon** in the left ribbon or run the command **Simple Calendar: Open panel** from the command palette (`Ctrl/Cmd + P`).
 
 ### Opening the Calendar Panel
 
-Click the **calendar icon** in the left ribbon or run the command **Simple Reminder: Open calendar panel**. The panel opens in day view; use the **Day / Multi-day** switch to change mode, the arrows or **Today** to navigate, the date label to open the month/year calendar, and **+** to add a reminder.
+Click the **calendar icon** in the left ribbon or run the command **Simple Calendar: Open calendar panel**. The panel opens in day view; use the **Day / Multi-day** switch to change mode, the arrows or **Today** to navigate, the date label to open the month/year calendar, and **+** to add a reminder.
 
-Use the command **Simple Reminder: Switch calendar view** to toggle every open calendar panel and calendar widget between day and multi-day mode.
+Use the command **Simple Calendar: Switch calendar view** to toggle every open calendar panel and calendar widget between day and multi-day mode.
 
 ### Embedding Widgets in Notes (Code Block)
 
@@ -151,7 +194,7 @@ You can render an interactive reminder list in any markdown file using the `simp
 ```
 ````
 
-> **Tip:** Use the command **Simple Reminder: Insert reminder widget** (`Ctrl/Cmd + P`) to insert the snippet at your current cursor position.
+> **Tip:** Use the command **Simple Calendar: Insert reminder widget** (`Ctrl/Cmd + P`) to insert the snippet at your current cursor position.
 
 The widget supports interactive checkboxes, adding and editing reminders, viewing details, and opening the calendar. All actions instantly sync across all open notes and the sidebar panel.
 
@@ -163,7 +206,9 @@ The widget supports interactive checkboxes, adding and editing reminders, viewin
 | `group` / `groupBy` | `none`, `minute`, `hour`, `day`, `week`, `month`, `year` | From settings | Group reminders by timeframe |
 | `header` | `true`, `false` | `true` | Show or hide the top header |
 | `tabs` | `true`, `false` | `true` | Show or hide status tabs |
-| `title` | Text | `Simple Reminder` | Custom widget header title |
+| `title` | Text | `Simple Calendar` | Custom widget header title |
+
+> The block is also available as `simple-reminder-list` and `simple-calendar-list` — all three are identical.
 
 #### Examples:
 
@@ -187,15 +232,15 @@ title: Today's Tasks
 
 ### Calendar Code Block
 
-Render the day-planner calendar inside a note with the `simple-reminder-calendar` code block:
+Render the day-planner calendar inside a note with the `simple-calendar` code block (`simple-reminder-calendar` is kept as an alias):
 
 ````markdown
-```simple-reminder-calendar
+```simple-calendar
 view: day
 ```
 ````
 
-> **Tip:** Use the command **Simple Reminder: Insert calendar widget** to insert the snippet at the cursor.
+> **Tip:** Use the command **Simple Calendar: Insert calendar widget** to insert the snippet at the cursor.
 
 | Parameter | Options | Default | Description |
 |---|---|---|---|
@@ -235,6 +280,7 @@ Click **+ Add** in the panel or widget header and fill in the form:
 | Calendar Row Height | 30 min | Minutes per grid row (15, 30 or 60) |
 | Calendar Days in Multi-Day View | 3 | Columns shown in multi-day mode (3, 5 or 7) |
 | Scroll to Current Time | On | Auto-scroll the calendar to the current time on open |
+| Import from Simple Reminder | — | Loads reminders saved by the `simple-reminder` plugin in this vault |
 | Open Reminder Panel | — | Quick button to open the sidebar panel |
 | Test Notification | — | Send a test system notification |
 | Request Permission | — | Request notification permission from the OS |
@@ -244,10 +290,11 @@ Click **+ Add** in the panel or widget header and fill in the form:
 
 ## Public API
 
-Other plugins can integrate with Simple Reminder using the exposed API:
+Other plugins can integrate with Simple Calendar using the exposed API:
 
 ```typescript
-const api = app.plugins.plugins['simple-reminder'].api;
+const api = app.plugins.plugins['obsidian-simple-calendar'].api;
+// falls back to app.plugins.plugins['simple-reminder'].api for the old plugin
 
 // Add a reminder
 const id = api.addReminder({
@@ -269,9 +316,11 @@ See [API.md](./API.md) for full API documentation.
 
 ---
 
-# Obsidian Simple Reminder (на русском)
+# Obsidian Simple Calendar (на русском)
 
-Плагин для Obsidian — список напоминаний с системными уведомлениями. Создавайте задачи, задавайте расписание и получайте уведомления вовремя.
+Плагин для Obsidian, который превращает напоминания в календарь-планинер с системными уведомлениями. Создавайте задачи, задавайте расписание, смотрите их на часовой сетке, встраивайте виджеты прямо в заметки и получайте уведомления вовремя.
+
+> **Переходите с [Simple Reminder](#миграция-с-simple-reminder)?** Simple Calendar — прямой наследник: напоминания, кодовые блоки и настройки продолжают работать. Импортируйте их в один клик из настроек плагина.
 
 ---
 
@@ -304,13 +353,14 @@ See [API.md](./API.md) for full API documentation.
   - Годовой и месячный календарь с индикаторами напоминаний и списком задач на выбранный день
   - Быстрое добавление напоминаний в режиме месяца через компактную кнопку `+`
   - Редактирование напоминаний по клику прямо из списка календаря
-- **Календарь в стиле планинера дня** (````simple-reminder-calendar````) — представление напоминаний в виде сетки часов с блоками событий пропорциональной высоты, полосой «Весь день», линией текущего времени и автопрокруткой
+- **Календарь в стиле планинера дня** (````simple-calendar````) — представление напоминаний в виде сетки часов с блоками событий пропорциональной высоты, полосой «Весь день», линией текущего времени и автопрокруткой
   - **Режим «День»** — один день в виде часовой сетки; события рисуются с точной высотой и смещением
   - **Режим «Несколько дней»** — 3, 5 или 7 колонок (неделя начинается с понедельника) с горизонтальной прокруткой, если не помещаются
   - **Длительность и «Весь день»** — напоминание может иметь время окончания или многодневный all-dayspan; это влияет только на отображение в календаре, но не на уведомления
   - Клик по событию открывает детали, клик по свободному слоту создаёт напоминание с уже подставленной датой и временем
-- **Встраивание в заметки через кодовый блок** (````simple-reminder````) — интерактивный виджет напоминаний прямо внутри заметок с гибкой настройкой фильтрации, группировки и внешнего вида
-- **Встраивание календаря через кодовый блок** (````simple-reminder-calendar````) — календарь-планинер прямо внутри заметок, в режиме дня или нескольких дней
+- **Встраивание в заметки через кодовый блок** (````simple-reminder````, ````simple-reminder-list````, ````simple-calendar-list````) — интерактивный виджет напоминаний прямо внутри заметок с гибкой настройкой фильтрации, группировки и внешнего вида
+- **Встраивание календаря через кодовый блок** (````simple-calendar````, псевдоним ````simple-reminder-calendar````) — календарь-планинер прямо внутри заметок, в режиме дня или нескольких дней
+- **Обратная совместимость с Simple Reminder** — импорт существующих напоминаний в один клик, тот же формат данных и работающий кодовый блок `simple-reminder`
 - **Полная совместимость** с любой темой Obsidian — все стили через CSS-переменные
 
 ---
@@ -326,24 +376,24 @@ See [API.md](./API.md) for full API documentation.
 ### Через Community Plugins *(скоро)*
 
 1. Откройте **Settings → Community plugins → Browse**
-2. Найдите **Obsidian Simple Reminder**
+2. Найдите **Simple Calendar**
 3. Нажмите **Install**, затем **Enable**
 
 ### Ручная установка
 
 1. Скачайте последний релиз из [Releases](../../releases)
 2. Распакуйте архив — он должен содержать `main.js`, `manifest.json` и `styles.css`
-3. Скопируйте папку в `<vault-path>/.obsidian/plugins/simple-reminder/`
-4. В Obsidian: **Settings → Community plugins** → включите **Obsidian Simple Reminder**
+3. Скопируйте папку в `<vault-path>/.obsidian/plugins/obsidian-simple-calendar/`
+4. В Obsidian: **Settings → Community plugins** → включите **Simple Calendar**
 
 ### Через BRAT (Beta Reviewer Auto-update Tool)
 
 1. Установите плагин [BRAT](https://github.com/TfTHacker/obsidian42-brat) из Community Plugins
 2. Включите BRAT в настройках
 3. Откройте команду **BRAT: Add a beta plugin for testing**
-4. Вставьте URL репозитория: `https://github.com/dimanchello/obsidian-simple-reminder`
+4. Вставьте URL репозитория: `https://github.com/dimanchello/obsidian-simple-calendar`
 5. Нажмите **Add Plugin**
-6. Перезагрузите Obsidian и включите **Obsidian Simple Reminder** в настройках
+6. Перезагрузите Obsidian и включите **Simple Calendar** в настройках
 
 ---
 
@@ -352,8 +402,8 @@ See [API.md](./API.md) for full API documentation.
 **Требования:** Node.js >= 18, npm >= 9
 
 ```bash
-git clone https://github.com/dimanchello/obsidian-simple-reminder.git
-cd obsidian-simple-reminder
+git clone https://github.com/dimanchello/obsidian-simple-calendar.git
+cd obsidian-simple-calendar
 npm install
 
 # Режим разработки (watch + source maps)
@@ -361,6 +411,9 @@ npm run dev
 
 # Продакшен-сборка (минифицированная, без source maps)
 npm run build
+
+# Копирование сборки прямо в хранилище (см. «Проверка в своём хранилище»)
+npm run deploy -- /path/to/your/vault
 
 # Запуск тестов
 npm test
@@ -370,12 +423,47 @@ npm run lint
 npm run format
 ```
 
-После `npm run build` скопируйте содержимое `dist/` (`main.js`, `manifest.json` и `styles.css`) в папку плагина в вашем хранилище.
+После `npm run build` скопируйте содержимое `dist/` (`main.js`, `manifest.json` и `styles.css`) в папку плагина в вашем хранилище или используйте `npm run deploy`.
+
+### Проверка в своём хранилище
+
+Идентификатор плагина — `obsidian-simple-calendar`, поэтому сборка должна лежать в `<vault>/.obsidian/plugins/obsidian-simple-calendar/`.
+
+**Вариант A — скрипт деплоя (рекомендуется).** Копирует сборку за вас; путь к хранилищу можно не указывать — он берётся из конфигурации Obsidian:
+
+```bash
+npm run build
+npm run deploy -- /path/to/your/vault   # или: OBSIDIAN_VAULT=/path/to/your/vault npm run deploy
+```
+
+**Вариант B — режим наблюдения.** Запустите `npm run dev` в одном терминале, а после каждого сохранения перезагружайте Obsidian через `Ctrl/Cmd + P → Reload app without saving`.
+
+**Вариант C — симлинк**, чтобы пересборка подхватывалась без копирования:
+
+```bash
+mkdir -p "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar"
+ln -s "$PWD/dist/main.js" "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar/main.js"
+cp manifest.json styles.css "/path/to/vault/.obsidian/plugins/obsidian-simple-calendar/"
+```
+
+После каждой сборки: включите плагин в **Settings → Community plugins** (сначала отключите **Restricted mode**) и перезагрузите Obsidian. Если в основном хранилище уже есть напоминания, сначала протестируйте в отдельном.
+
+### Миграция с Simple Reminder
+
+Simple Calendar заменяет плагин `simple-reminder`, оставаясь полностью обратно совместимым:
+
+- **Напоминания импортируются автоматически.** Если у Simple Calendar нет своих напоминаний и в хранилище есть `.obsidian/plugins/simple-reminder/data.json`, плагин импортирует их при первой загрузке (старые форматы напоминаний мигрируют как раньше).
+- **Или импортируйте вручную:** команда **Simple Calendar: Import from Simple Reminder** или кнопка **Импортировать** в **Settings → Management**. Импорт не перезаписывает существующие напоминания — добавляются только те, чьих id ещё нет.
+- **Копирование папки тоже работает:** формат файла данных не изменился, поэтому копирование `data.json` из `simple-reminder` в `obsidian-simple-calendar` (и перезагрузка Obsidian) равносильно кнопке импорта.
+- **Существующие заметки продолжают работать.** Кодовый блок `simple-reminder` по-прежнему зарегистрирован, а схема данных напоминаний не изменилась.
+- **Настройки** — интервал проверки, язык, группировка и удаление выполненных — подхватываются из импортированного файла.
+
+> Старый плагин `simple-reminder` и Simple Calendar могут быть установлены одновременно; Simple Calendar никогда не пишет в папку другого плагина.
 
 ### Структура проекта
 
 ```
-simple-reminder/
+obsidian-simple-calendar/
 ├── dist/                    # Результат сборки (установить в хранилище Obsidian)
 │   ├── main.js
 │   ├── manifest.json
@@ -397,8 +485,10 @@ simple-reminder/
 ├── tests/
 │   ├── utils.test.ts        # Юнит-тесты логики расписаний
 │   └── i18n.test.ts         # Юнит-тесты строк i18n
+├── scripts/
+│   └── deploy.mjs           # Копирует dist/ в папку плагина в хранилище
 ├── styles.css               # Исходные стили (копируются в dist/ при сборке)
-├── manifest.json            # Манифест плагина (копируется в dist/ при сборке)
+├── manifest.json            # Манифест плагина, id: obsidian-simple-calendar
 ├── package.json
 ├── tsconfig.json
 └── esbuild.config.mjs
@@ -410,13 +500,13 @@ simple-reminder/
 
 ### Открыть панель
 
-Нажмите на **значок колокольчика** на боковой панели или выполните команду **Obsidian Simple Reminder: Open reminder panel**.
+Нажмите на **значок колокольчика** на боковой панели или выполните команду **Simple Calendar: Open panel**.
 
 ### Открыть панель календаря
 
-Нажмите на **значок календаря** на боковой панели или выполните команду **Simple Reminder: Open calendar panel**. Панель открывается в режиме дня; переключатель **День / Несколько дней** меняет режим, стрелки и **Сегодня** — навигацию, подпись с датой открывает месячный/годовой календарь, **+** создаёт напоминание.
+Нажмите на **значок календаря** на боковой панели или выполните команду **Simple Calendar: Open calendar panel**. Панель открывается в режиме дня; переключатель **День / Несколько дней** меняет режим, стрелки и **Сегодня** — навигацию, подпись с датой открывает месячный/годовой календарь, **+** создаёт напоминание.
 
-Команда **Simple Reminder: Switch calendar view** переключает все открытые панели и виджеты календаря между режимом дня и несколькими днями.
+Команда **Simple Calendar: Switch calendar view** переключает все открытые панели и виджеты календаря между режимом дня и несколькими днями.
 
 ### Встраивание в заметки (Code Block)
 
@@ -427,7 +517,7 @@ simple-reminder/
 ```
 ````
 
-> **Совет:** Чтобы не писать название блока вручную, используйте команду **Simple Reminder: Insert reminder widget** в палитре команд (`Ctrl/Cmd + P`), и блок автоматически вставится в текущее место заметки.
+> **Совет:** Чтобы не писать название блока вручную, используйте команду **Simple Calendar: Insert reminder widget** в палитре команд (`Ctrl/Cmd + P`), и блок автоматически вставится в текущее место заметки.
 
 Виджет полностью интерактивен: позволяет отмечать задачи чекбоксами, добавлять и редактировать напоминания, открывать календарь и детали. Все действия мгновенно синхронизируются с боковой панелью и другими открытыми заметками.
 
@@ -439,7 +529,9 @@ simple-reminder/
 | `group` / `groupBy` | `none`, `minute`, `hour`, `day`, `week`, `month`, `year` | Из настроек | Группировка напоминаний |
 | `header` | `true`, `false` | `true` | Отображение шапки (заголовок, календарь, кнопка добавления) |
 | `tabs` | `true`, `false` | `true` | Отображение переключателя вкладок |
-| `title` | Текст | `Simple Reminder` | Пользовательский заголовок в шапке |
+| `title` | Текст | `Simple Calendar` | Пользовательский заголовок в шапке |
+
+> Блок также доступен как `simple-reminder-list` и `simple-calendar-list` — все три эквивалентны.
 
 #### Примеры использования:
 
@@ -463,15 +555,15 @@ title: Мои напоминания
 
 ### Кодовый блок календаря
 
-Отобразить календарь-планинер внутри заметки можно кодовым блоком `simple-reminder-calendar`:
+Отобразить календарь-планинер внутри заметки можно кодовым блоком `simple-calendar` (`simple-reminder-calendar` сохранён как псевдоним):
 
 ````markdown
-```simple-reminder-calendar
+```simple-calendar
 view: day
 ```
 ````
 
-> **Совет:** Команда **Simple Reminder: Insert calendar widget** вставит этот блок в текущую позицию курсора.
+> **Совет:** Команда **Simple Calendar: Insert calendar widget** вставит этот блок в текущую позицию курсора.
 
 | Параметр | Возможные значения | По умолчанию | Описание |
 |---|---|---|---|
@@ -526,6 +618,7 @@ view: day
 | Высота строки календаря | 30 мин | Минут в одной строке сетки (15, 30 или 60) |
 | Дней в режиме «Несколько дней» | 3 | Количество колонок (3, 5 или 7) |
 | Прокрутка к текущему времени | Вкл | Автопрокрутка календаря к текущему времени при открытии |
+| Импорт из Simple Reminder | — | Загружает напоминания, сохранённые плагином `simple-reminder` в этом хранилище |
 | Открыть панель | — | Кнопка для открытия боковой панели |
 | Тестовое уведомление | — | Отправляет тестовое системное уведомление |
 | Запросить разрешение | — | Повторный запрос разрешения ОС на уведомления |
@@ -549,10 +642,11 @@ view: day
 
 ## Публичный API
 
-Другие плагины могут взаимодействовать с Simple Reminder через:
+Другие плагины могут взаимодействовать с Simple Calendar через:
 
 ```typescript
-const api = app.plugins.plugins['simple-reminder'].api;
+const api = app.plugins.plugins['obsidian-simple-calendar'].api;
+// falls back to app.plugins.plugins['simple-reminder'].api for the old plugin
 
 // Добавить напоминание
 const id = api.addReminder({

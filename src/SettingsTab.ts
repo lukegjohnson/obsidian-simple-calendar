@@ -8,7 +8,7 @@ import {
   TextComponent,
   ToggleComponent,
 } from 'obsidian';
-import type SimpleReminderPlugin from './main';
+import type SimpleCalendarPlugin from './main';
 import { GroupBy, Language } from './types';
 
 interface SettingDefBase {
@@ -30,9 +30,9 @@ interface SettingDefGroup {
 type SettingDefItem = SettingDefRender | SettingDefGroup;
 
 export class ReminderSettingTab extends PluginSettingTab {
-  private plugin: SimpleReminderPlugin;
+  private plugin: SimpleCalendarPlugin;
 
-  constructor(app: App, plugin: SimpleReminderPlugin) {
+  constructor(app: App, plugin: SimpleCalendarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
@@ -266,6 +266,16 @@ export class ReminderSettingTab extends PluginSettingTab {
     notice.createEl('p', { text: t.mobileBody });
 
     new Setting(el).setName(t.secManagement).setHeading();
+
+    new Setting(el)
+      .setName(t.legacyImportName)
+      .setDesc(t.legacyImportDesc)
+      .addButton((b: ButtonComponent): void => {
+        b.setButtonText(t.legacyImportBtn);
+        b.onClick((): void => {
+          void this.plugin.importFromLegacyPlugin();
+        });
+      });
 
     new Setting(el)
       .setName(t.openPanelName)

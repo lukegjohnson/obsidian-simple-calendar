@@ -1,5 +1,6 @@
 import {
   Reminder,
+  PluginSettings,
   LegacyReminder,
   RemindBeforeUnit,
   RemindBeforeEntry,
@@ -233,6 +234,36 @@ export function migrateLegacyReminder(r: LegacyReminder): Reminder {
   }
   migrated.nextTrigger = calcNextTrigger(migrated, Date.now());
   return migrated;
+}
+
+export interface ImportResult {
+  reminders: Reminder[];
+  added: number;
+}
+
+export function mergeImportedReminders(existing: Reminder[], incoming: Reminder[]): ImportResult {
+  const known = new Set(existing.map((r) => r.id));
+  const added: Reminder[] = [];
+  for (const r of incoming) {
+    if (!r || typeof r.id !== 'string' || known.has(r.id)) continue;
+    known.add(r.id);
+    added.push(r);
+  }
+  return { reminders: [...existing, ...added], added: added.length };
+}
+
+export function parseLegacySettings(raw: string | null): Partial<PluginSettings> | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const data = parsed as Partial<PluginSettings>;
+  if (!Array.isArray(data.reminders)) return null;
+  return data;
 }
 
 export function pruneOldCompleted(reminders: Reminder[], keepDays: number, now: number = Date.now()): Reminder[] {

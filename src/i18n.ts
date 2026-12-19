@@ -174,6 +174,13 @@ export interface Strings {
   calNowLabel: string;
   calDoneAria: string;
   calUndoneAria: string;
+  addReminderName: string;
+  insertWidgetName: string;
+  legacyImportName: string;
+  legacyImportDesc: string;
+  legacyImportBtn: string;
+  legacyImportDone: (n: number) => string;
+  legacyImportNone: string;
   openCalendarPanelName: string;
   openCalendarPanelDesc: string;
   insertCalendarName: string;
@@ -205,7 +212,7 @@ export interface Strings {
 }
 
 const en: Strings = {
-  pluginName: 'Simple Reminder',
+  pluginName: 'Simple Calendar',
   addBtn: '+ Add',
   tabAll: '📋',
   tabActive: '⏳',
@@ -405,6 +412,13 @@ const en: Strings = {
   calNowLabel: 'Now',
   calDoneAria: 'Mark as done',
   calUndoneAria: 'Mark as not done',
+  addReminderName: 'Add new reminder',
+  insertWidgetName: 'Insert reminder widget',
+  legacyImportName: 'Import from Simple Reminder',
+  legacyImportDesc: 'Load reminders saved by the Simple Reminder plugin in this vault',
+  legacyImportBtn: 'Import',
+  legacyImportDone: (n) => `Imported ${n} reminder${n === 1 ? '' : 's'} from Simple Reminder`,
+  legacyImportNone: 'No Simple Reminder data found in this vault',
   openCalendarPanelName: 'Open calendar panel',
   openCalendarPanelDesc: 'Opens the side panel with the day planner calendar',
   insertCalendarName: 'Insert calendar widget',
@@ -436,7 +450,7 @@ const en: Strings = {
 };
 
 const ru: Strings = {
-  pluginName: 'Simple Reminder',
+  pluginName: 'Простой календарь',
   addBtn: '+ Добавить',
   tabAll: '📋',
   tabActive: '⏳',
@@ -656,6 +670,13 @@ const ru: Strings = {
   calNowLabel: 'Сейчас',
   calDoneAria: 'Отметить выполненным',
   calUndoneAria: 'Снять отметку выполнения',
+  addReminderName: 'Добавить напоминание',
+  insertWidgetName: 'Вставить виджет напоминаний',
+  legacyImportName: 'Импорт из Simple Reminder',
+  legacyImportDesc: 'Загрузить напоминания, сохранённые плагином Simple Reminder в этом хранилище',
+  legacyImportBtn: 'Импортировать',
+  legacyImportDone: (n) => `Импортировано напоминаний: ${n}`,
+  legacyImportNone: 'Данные Simple Reminder в этом хранилище не найдены',
   openCalendarPanelName: 'Открыть панель календаря',
   openCalendarPanelDesc: 'Открывает боковую панель с календарём-планировщиком',
   insertCalendarName: 'Вставить виджет календаря',
