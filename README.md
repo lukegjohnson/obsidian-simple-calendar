@@ -250,12 +250,23 @@ view: day
 
 ### Event Duration and All-Day
 
-In the reminder form, both one-shot and recurring reminders have an **Event end** block:
+Both one-shot and recurring reminders start with an **All day** checkbox right under the date/time heading.
 
-- **Has end time** — set when the event ends. The block is drawn from the start time to the end time on the calendar; if the end time is earlier than the start, the event is treated as crossing midnight (`09:00 → 01:00 (+1 day)`).
-- **All day** — the reminder is shown in the all-day band without a time. For multi-day spans set a start and end date.
+**All day unchecked — timed events**
 
-> **Important:** duration and all-day are **display-only**. They do not change when notifications fire, how often a reminder repeats, or when it is marked as completed.
+- *One-shot*: **Start date/time** plus an optional **End date/time** field. A later end date supports events that span several days (`01.03 22:00 → 03.03 06:00`); the field shows the resulting duration while you type.
+- *Recurring*: **Start time** and an optional **End time**, next to a drop-down that picks the day the end falls on — **Same day**, **+1 day** … **+6 days**. Overnight events (`22:00 → 06:00 (+1 day)`) are supported.
+
+**All day checked — all-day events**
+
+- **Start date**, **On-the-day reminder time** (the moment the notification fires, on the event day itself — not a pre-alert) and an optional span:
+  - *One-shot*: **End date** — the last covered day, counted inclusively.
+  - *Recurring*: **Duration** drop-down with daily increments from 1 to 7 days. The start date of the recurrence is taken from this field.
+- All-day reminders are rendered in the all-day band; a span of more than one day shows a `N days` badge instead of a time range.
+
+> **Important:** duration and all-day are **display-only**. They do not change when notifications fire, how often a reminder repeats, or when it is marked as completed. The on-the-day reminder time of an all-day reminder is the only part that affects notifications — it always lands on the start date, or on the first day of a multi-day span, so reminders created by `simple-reminder` keep firing exactly as before.
+
+Recurring reminders keep their bounds and the persistent-notification (nag) option in their own places: the nag checkbox sits directly under the timing section, and **Repetition starts on date** / **Repetition ends on date** live under **Advanced settings**.
 
 ### Adding a Reminder
 
@@ -263,7 +274,7 @@ Click **+ Add** in the panel or widget header and fill in the form:
 - **Title**: text shown in the notification and list
 - **Type**: One-shot or Recurring
 - **Schedule**: set specific date/time, recurring frequency, or intra-day intervals
-- **Event end**: optional end time or all-day span (calendar display only)
+- **All day**: optional — turns the reminder into an all-day event with a start date, a reminder time and an optional end date (one-shot) or duration (recurring)
 - **Remind before**: optional pre-alert before the main trigger
 - **Nag Mode**: keep notifying until manually completed
 
@@ -573,12 +584,23 @@ view: day
 
 ### Длительность события и «Весь день»
 
-В форме напоминания (и для разовых, и для повторяющихся) есть блок **Конец события**:
+И для разовых, и для повторяющихся напоминаний сразу под полем даты и времени стоит флажок **Весь день**.
 
-- **Есть время окончания** — укажите, когда событие заканчивается. Блок рисуется в календаре от времени начала до времени окончания; если время окончания раньше времени начала, событие считается переходящим через полночь (`09:00 → 01:00 (+1 день)`).
-- **Весь день** — напоминание показывается в полосе «Весь день» без времени. Для многодневных событий задайте дату начала и дату окончания.
+**Флажок «Весь день» снят — события со временем**
 
-> **Важно:** длительность и режим «Весь день» влияют **только на отображение в календаре**. Они не меняют время срабатывания уведомлений, частоту повторов или момент пометки выполнения.
+- *Разовое*: **Дата и время начала** и необязательное поле **Дата и время окончания**. Более поздняя дата окончания поддерживает события на несколько дней (`01.03 22:00 → 03.03 06:00`); при вводе показывается готовая длительность.
+- *Повторяющееся*: **Время начала** и необязательное **Время окончания** с выпадающим списком дня, в который приходится окончание, — **В тот же день**, **+1 день** … **+6 дней**. События с переходом через полночь (`22:00 → 06:00 (+1 день)`) поддерживаются.
+
+**Флажок «Весь день» установлен — события на весь день**
+
+- **Дата начала**, **Время напоминания в день события** (момент уведомления — в день события, а не заранее) и необязательный период:
+  - *Разовое*: **Дата окончания** — последний включительно день.
+  - *Повторяющееся*: выпадающий список **Длительность** с шагом в дни от 1 до 7. Дата начала повторов берётся из этого поля.
+- События «Весь день» рисуются в полосе «Весь день»; при периоде больше одного дня вместо диапазона времени показывается значок `N дн.`
+
+> **Важно:** длительность и режим «Весь день» влияют **только на отображение в календаре**. Они не меняют время срабатывания уведомлений, частоту повторов или момент пометки выполнения. На уведомления влияет только время напоминания в день события — оно всегда приходится на дату начала или на первый день многодневного периода, поэтому напоминания, созданные плагином `simple-reminder`, продолжают срабатывать точно так же.
+
+У повторяющихся напоминаний границы и настойчивые уведомления (Nag Mode) остались на своих местах: флажок настойчивых уведомлений находится сразу под разделом времени, а **Повторение начинается с даты** и **Повторение заканчивается датой** — в разделе **Дополнительные настройки**.
 
 ### Добавить напоминание
 
@@ -591,7 +613,7 @@ view: day
 | Единица повтора | День, Неделя, Месяц, Год |
 | Интервал | Повторять каждые N единиц |
 | Время | Для одиночного режима — конкретное ЧЧ:ММ; для интервального — шаг и временное окно |
-| Конец события | Необязательное время окончания или многодневный период «Весь день» (только для отображения в календаре) |
+| Весь день | Необязательно — событие на весь день с датой начала, временем напоминания и (для разового) датой окончания либо (для повтора) длительностью в днях; влияет только на отображение в календаре |
 
 ### Редактировать напоминание
 

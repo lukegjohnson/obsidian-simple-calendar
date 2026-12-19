@@ -18,8 +18,12 @@ import {
   parseCodeBlockConfig,
   mergeImportedReminders,
   parseLegacySettings,
-  calcDurationMinFromTimes,
-  calcDurationMinFromDates,
+  calcDurationMinFromDateTime,
+  calcRepeatDurationMin,
+  calcRepeatEndOffset,
+  calcAllDayDurationMin,
+  localTsFromYmdHm,
+  startOfDayLocal,
   calendarDayCount,
   occurrencesForDay,
   eventSpan,
@@ -1478,38 +1482,114 @@ describe('urls migration', () => {
   });
 });
 
-describe('calcDurationMinFromTimes', () => {
-  it('computes a simple duration', () => {
-    expect(calcDurationMinFromTimes('09:00', '10:30')).toBe(90);
+describe('calcDurationMinFromDateTime', () => {
+  it('computes a duration inside the same day', () => {
+    expect(calcDurationMinFromDateTime('2026-03-01T09:00', '2026-03-01T10:30')).toBe(90);
   });
 
-  it('computes duration across midnight', () => {
-    expect(calcDurationMinFromTimes('23:00', '01:00')).toBe(120);
+  it('computes a multi-day duration', () => {
+    expect(calcDurationMinFromDateTime('2026-03-01T22:00', '2026-03-03T06:00')).toBe(32 * 60);
   });
 
-  it('treats equal times as a full day', () => {
-    expect(calcDurationMinFromTimes('09:00', '09:00')).toBe(1440);
+  it('returns a negative or zero duration when the end is not after the start', () => {
+    expect(calcDurationMinFromDateTime('2026-03-01T10:00', '2026-03-01T09:00')).toBe(-60);
+    expect(calcDurationMinFromDateTime('2026-03-01T09:00', '2026-03-01T09:00')).toBe(0);
   });
 
-  it('returns 0 for malformed input', () => {
-    expect(calcDurationMinFromTimes('', '09:00')).toBe(0);
-    expect(calcDurationMinFromTimes('ab', 'cd')).toBe(0);
+  it('accepts a space instead of the T separator', () => {
+    expect(calcDurationMinFromDateTime('2026-03-01 09:00', '2026-03-01T11:00')).toBe(120);
+  });
+
+  it('returns 0 for malformed or empty input', () => {
+    expect(calcDurationMinFromDateTime('', '2026-03-01T09:00')).toBe(0);
+    expect(calcDurationMinFromDateTime('2026-03-01', '2026-03-01T09:00')).toBe(0);
+    expect(calcDurationMinFromDateTime('bogus', 'nonsense')).toBe(0);
   });
 });
 
-describe('calcDurationMinFromDates', () => {
-  it('computes whole days in minutes', () => {
-    expect(calcDurationMinFromDates('2026-03-01', '2026-03-05')).toBe(4 * 1440);
+describe('calcRepeatDurationMin', () => {
+  it('computes a duration inside the same day', () => {
+    expect(calcRepeatDurationMin('09:00', '17:30', 0)).toBe(510);
   });
 
-  it('returns 0 for same day or reversed range', () => {
-    expect(calcDurationMinFromDates('2026-03-01', '2026-03-01')).toBe(0);
-    expect(calcDurationMinFromDates('2026-03-05', '2026-03-01')).toBe(0);
+  it('adds full days from the offset selector', () => {
+    expect(calcRepeatDurationMin('09:00', '09:00', 3)).toBe(3 * 1440);
+    expect(calcRepeatDurationMin('22:00', '06:00', 1)).toBe(8 * 60);
   });
 
-  it('returns 0 for malformed input', () => {
-    expect(calcDurationMinFromDates('2026-03', '2026-03-05')).toBe(0);
-    expect(calcDurationMinFromDates(null as any, '2026-03-05')).toBe(0);
+  it('ignores negative offsets', () => {
+    expect(calcRepeatDurationMin('09:00', '10:00', -2)).toBe(60);
+  });
+
+  it('returns 0 for malformed times', () => {
+    expect(calcRepeatDurationMin('', '10:00', 0)).toBe(0);
+    expect(calcRepeatDurationMin('09:00', 'xx', 0)).toBe(0);
+  });
+});
+
+describe('calcRepeatEndOffset', () => {
+  it('is 0 without a duration', () => {
+    expect(calcRepeatEndOffset('09:00', null)).toBe(0);
+    expect(calcRepeatEndOffset('09:00', 0)).toBe(0);
+  });
+
+  it('stays on the same day for same-day durations', () => {
+    expect(calcRepeatEndOffset('09:00', 60)).toBe(0);
+    expect(calcRepeatEndOffset('09:00', 600)).toBe(0);
+  });
+
+  it('rolls over to the next day when the end wraps past midnight', () => {
+    expect(calcRepeatEndOffset('23:00', 120)).toBe(1);
+    expect(calcRepeatEndOffset('09:00', 1500)).toBe(1);
+  });
+
+  it('counts whole extra days', () => {
+    expect(calcRepeatEndOffset('09:00', 2 * 1440)).toBe(2);
+    expect(calcRepeatEndOffset('09:00', 2 * 1440 + 60)).toBe(2);
+  });
+
+  it('is 0 for a malformed start time', () => {
+    expect(calcRepeatEndOffset('nope', 1440)).toBe(0);
+  });
+});
+
+describe('calcAllDayDurationMin', () => {
+  it('counts the end date inclusively', () => {
+    expect(calcAllDayDurationMin('2026-03-01', '2026-03-01')).toBe(1440);
+    expect(calcAllDayDurationMin('2026-03-01', '2026-03-05')).toBe(5 * 1440);
+  });
+
+  it('falls back to a single day when the end is missing or reversed', () => {
+    expect(calcAllDayDurationMin('2026-03-01', '')).toBe(1440);
+    expect(calcAllDayDurationMin('2026-03-01', null)).toBe(1440);
+    expect(calcAllDayDurationMin('2026-03-05', '2026-03-01')).toBe(1440);
+  });
+
+  it('falls back to a single day for malformed input', () => {
+    expect(calcAllDayDurationMin('2026-03', '2026-03-05')).toBe(1440);
+    expect(calcAllDayDurationMin(null as any, '2026-03-05')).toBe(1440);
+  });
+});
+
+describe('localTsFromYmdHm', () => {
+  it('builds a local timestamp at the given time', () => {
+    const ts = localTsFromYmdHm('2026-03-01', '09:30')!;
+    const d = new Date(ts);
+    expect(d.getFullYear()).toBe(2026);
+    expect(d.getMonth()).toBe(2);
+    expect(d.getDate()).toBe(1);
+    expect(d.getHours()).toBe(9);
+    expect(d.getMinutes()).toBe(30);
+  });
+
+  it('defaults to midnight when the time is missing or malformed', () => {
+    expect(localTsFromYmdHm('2026-03-01', '')).toBe(localTsFromYmdHm('2026-03-01', 'zz'));
+    expect(new Date(localTsFromYmdHm('2026-03-01', '')!).getHours()).toBe(0);
+  });
+
+  it('returns null for a malformed date', () => {
+    expect(localTsFromYmdHm('2026-03', '09:00')).toBeNull();
+    expect(localTsFromYmdHm('', '09:00')).toBeNull();
   });
 });
 
@@ -1633,6 +1713,40 @@ describe('eventSpan', () => {
     expect(span.dayCount).toBe(2);
     expect(span.startTs).toBe(new Date(2026, 2, 4).getTime());
     expect(span.endTs - span.startTs).toBe(2 * 86400e3);
+  });
+});
+
+describe('all-day on-the-day reminder time', () => {
+  it('anchors the trigger to the start date at the given time', () => {
+    const d = new Date(localTsFromYmdHm('2026-03-04', '09:30')!);
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 2, 4]);
+    expect([d.getHours(), d.getMinutes()]).toEqual([9, 30]);
+  });
+
+  it('keeps the reminder time on the first day of a multi-day span', () => {
+    const triggerTs = localTsFromYmdHm('2026-03-04', '23:30')!;
+    const r = makeReminder({ type: 'once', specificTs: triggerTs, allDay: true, durationMin: 3 * 1440 });
+    const span = eventSpan(r, triggerTs);
+    expect(span.dayCount).toBe(3);
+    expect(span.startTs).toBe(startOfDayLocal(triggerTs));
+    expect(span.endTs - span.startTs).toBe(3 * 86400e3);
+  });
+
+  it('keeps a recurring all-day reminder on each occurrence day', () => {
+    const start = localTsFromYmdHm('2026-03-01', '08:00')!;
+    const r = makeReminder({
+      type: 'repeat',
+      repUnit: 'day',
+      repStep: 1,
+      intraDayMode: 'single',
+      intraDayTime: '08:00',
+      startDate: start,
+      allDay: true,
+      durationMin: 2 * 1440,
+    });
+    expect(occurrencesForDay(r, new Date(2026, 2, 4))).toEqual([
+      { startTs: localTsFromYmdHm('2026-03-04', '08:00')!, durationMin: 2 * 1440 },
+    ]);
   });
 });
 

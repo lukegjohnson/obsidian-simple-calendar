@@ -1176,6 +1176,9 @@
 }
 
 @media (max-width: 480px) {
+  .sr-time-row { flex-direction: column; gap: 8px; }
+  .sr-end-row { flex-wrap: wrap; }
+  .sr-end-row .sr-end-offset { flex: 1 1 100%; }
   .sr-url-row {
     flex-wrap: wrap;
   }
@@ -1721,8 +1724,29 @@
 .sr-calw-empty-text { font-size: 0.85em; }
 
 /* ── Event span fields in modal ──────────────────────────────────── */
-.sr-event-span { display: flex; flex-direction: column; gap: 4px; }
 .sr-event-span-hint { display: block; margin-top: 2px; }
+.sr-timing-holder { display: flex; flex-direction: column; gap: 8px; }
+
+.sr-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.sr-check-row .sr-toggle-check {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.sr-end-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sr-end-row .sr-input--time { flex: 1 1 auto; min-width: 0; }
+.sr-end-row .sr-end-offset { flex: 0 0 auto; width: auto; }
 
 /* ── Mobile adjustments ───────────────────────────────────────────── */
 @media (max-width: 640px) {

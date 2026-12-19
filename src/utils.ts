@@ -453,20 +453,49 @@ export function addDaysLocal(ts: number, days: number): number {
   return d.getTime();
 }
 
-export function calcDurationMinFromTimes(startHHMM: string, endHHMM: string): number {
+/** Signed minute distance between two `datetime-local` values; negative when end precedes start. */
+export function calcDurationMinFromDateTime(startLocal: string, endLocal: string): number {
+  const start = parseLocalDateTime(startLocal);
+  const end = parseLocalDateTime(endLocal);
+  if (start == null || end == null) return 0;
+  return Math.round((end - start) / MINUTE_MS);
+}
+
+/** Duration of a repeating event whose end time may fall on a following day. */
+export function calcRepeatDurationMin(startHHMM: string, endHHMM: string, offsetDays: number): number {
   const start = parseHHMM(startHHMM);
   const end = parseHHMM(endHHMM);
   if (isNaN(start) || isNaN(end)) return 0;
-  const diff = end - start;
-  return diff <= 0 ? diff + 1440 : diff;
+  return end - start + Math.max(0, offsetDays) * 1440;
 }
 
-export function calcDurationMinFromDates(startYMD: string, endYMD: string): number {
+/** Recovers the "+N days" offset of an end time from a stored duration. */
+export function calcRepeatEndOffset(startHHMM: string, durationMin: number | null | undefined): number {
+  const start = parseHHMM(startHHMM);
+  const mins = durationMin ?? 0;
+  if (isNaN(start) || mins <= 0) return 0;
+  const days = Math.floor(mins / 1440);
+  const remainder = mins % 1440;
+  if (remainder === 0) return days;
+  return (start + remainder) % 1440 <= start ? days + 1 : days;
+}
+
+/** Inclusive all-day span: end date is the last covered day. Returns dayCount * 1440. */
+export function calcAllDayDurationMin(startYMD: string, endYMD: string | null | undefined): number {
   const start = parseYMD(startYMD);
   const end = parseYMD(endYMD);
-  if (start == null || end == null) return 0;
-  const days = Math.round((end - start) / DAY_MS);
-  return days <= 0 ? 0 : days * 1440;
+  if (start == null) return 1440;
+  if (end == null || end < start) return 1440;
+  return (Math.round((end - start) / DAY_MS) + 1) * 1440;
+}
+
+/** Local timestamp for `YYYY-MM-DD` at HH:MM (defaults to 00:00). */
+export function localTsFromYmdHm(ymd: string, hhmm: string | null | undefined): number | null {
+  const base = parseYMD(ymd);
+  if (base == null) return null;
+  const minutes = parseHHMM(hhmm);
+  const addMin = isNaN(minutes) ? 0 : minutes;
+  return base + addMin * MINUTE_MS;
 }
 
 function parseYMD(ymd: string | null | undefined): number | null {
@@ -474,6 +503,14 @@ function parseYMD(ymd: string | null | undefined): number | null {
   const parts = ymd.split('-').map(Number);
   if (parts.length !== 3 || parts.some(isNaN)) return null;
   return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+}
+
+function parseLocalDateTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(value);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return isNaN(d.getTime()) ? null : d.getTime();
 }
 
 export function calendarDayCount(r: Reminder): number {
@@ -687,7 +724,10 @@ export function formatScheduleSummary(r: Reminder, t: Strings): ScheduleSummary 
   }
 
   const badges: string[] = [];
-  if (durationMin != null && durationMin > 0) {
+  if (r.allDay) {
+    const dayCount = calendarDayCount(r);
+    if (dayCount > 1) badges.push(t.daysCountLabel(dayCount));
+  } else if (durationMin != null && durationMin > 0) {
     badges.push(t.formatDuration(durationMin));
   }
   if (r.endDate) {

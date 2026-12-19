@@ -43,6 +43,7 @@ export interface Strings {
   periodicUnitSingular: string[];
   periodicUnitShort: string[];
   periodicTimeLabel: string;
+  sectionTiming: string;
 
   advSettings: string;
   toggleStartDate: string;
@@ -145,20 +146,25 @@ export interface Strings {
   calendarNoReminders: string;
 
   // Event span (duration / all-day)
-  fieldEventSpan: string;
   toggleAllDay: string;
   hintAllDay: string;
-  fieldAllDayStart: string;
-  fieldAllDayEnd: string;
-  toggleEndTime: string;
-  hintEndTime: string;
+  fieldStartDateTime: string;
+  fieldEndDateTime: string;
+  hintEndDateTime: string;
+  fieldStartTime: string;
   fieldEndTime: string;
+  fieldAllDayStart: string;
+  fieldAllDayReminderTime: string;
+  hintAllDayReminderTime: string;
+  fieldAllDayEnd: string;
+  fieldAllDayDuration: string;
+  durationDaysLabel: (n: number) => string;
+  dayOffsetLabel: (n: number) => string;
   allDayLabel: string;
   daysCountLabel: (n: number) => string;
   formatDuration: (mins: number) => string;
-  durationHint: (start: string, end: string, extraDays: number) => string;
-  errEndTimeRequired: string;
-  errDurationMin1: string;
+  durationHint: (startHHMM: string, endHHMM: string, extraDays: number) => string;
+  errEndBeforeStart: string;
   errAllDayEndBeforeStart: string;
 
   // Calendar widget
@@ -267,11 +273,12 @@ const en: Strings = {
   periodicUnitSingular: ['day', 'week', 'month', 'year'],
   periodicUnitShort: ['Day', 'Week', 'Month', 'Year'],
   periodicTimeLabel: 'At time',
+  sectionTiming: 'Timing',
 
   advSettings: '⚙️ Advanced settings',
-  toggleStartDate: '▶️ Starts on date',
+  toggleStartDate: '▶️ Repetition starts on date',
   hintStartDate: 'First day this reminder is active',
-  toggleEndDate: '⏹️ Ends on date',
+  toggleEndDate: '⏹️ Repetition ends on date',
   hintEndDate: 'Last day this reminder is active',
   toggleIntraDay: '🔄 Multiple times a day',
   hintIntraDay: 'Fire repeatedly within a time window',
@@ -377,14 +384,20 @@ const en: Strings = {
   calendarRemindersFor: 'Reminders for',
   calendarNoReminders: 'No reminders on this day',
 
-  fieldEventSpan: 'Event end',
   toggleAllDay: 'All day',
   hintAllDay: 'Show in the all-day band without a time',
+  fieldStartDateTime: 'Start date/time',
+  fieldEndDateTime: 'End date/time (optional)',
+  hintEndDateTime: 'How long this event lasts on the calendar',
+  fieldStartTime: 'Start time',
+  fieldEndTime: 'End time (optional)',
   fieldAllDayStart: 'Start date',
-  fieldAllDayEnd: 'End date',
-  toggleEndTime: 'Has end time',
-  hintEndTime: 'How long this event lasts on the calendar',
-  fieldEndTime: 'Ends at',
+  fieldAllDayReminderTime: 'On-the-day reminder time',
+  hintAllDayReminderTime: 'When the notification fires, on the event day itself — not a pre-alert',
+  fieldAllDayEnd: 'End date (optional)',
+  fieldAllDayDuration: 'Duration',
+  durationDaysLabel: (n) => (n === 1 ? '1 day' : `${n} days`),
+  dayOffsetLabel: (n) => (n === 0 ? 'Same day' : n === 1 ? '+1 day' : `+${n} days`),
   allDayLabel: 'All day',
   daysCountLabel: (n) => (n === 1 ? '1 day' : `${n} days`),
   formatDuration: (mins) => {
@@ -394,10 +407,11 @@ const en: Strings = {
     if (h > 0) return `${h}h`;
     return `${m}m`;
   },
-  durationHint: (start, end, extraDays) =>
-    `${start} \u2192 ${end}${extraDays > 0 ? (extraDays === 1 ? ' (+1 day)' : ` (+${extraDays} days)`) : ''}`,
-  errEndTimeRequired: '⚠️ Enter the event end',
-  errDurationMin1: '⚠️ Duration must be at least 1 minute',
+  durationHint: (startHHMM: string, endHHMM: string, extraDays: number) => {
+    const label = extraDays === 1 ? '+1 day' : `+${extraDays} days`;
+    return `${startHHMM} \u2192 ${endHHMM}${extraDays > 0 ? ` (${label})` : ''}`;
+  },
+  errEndBeforeStart: '⚠️ End must be after the start',
   errAllDayEndBeforeStart: '⚠️ End date cannot be before the start date',
 
   calViewDay: 'Day',
@@ -448,6 +462,14 @@ const en: Strings = {
   pruneCompletedDaysName: 'Auto-delete completed after (days)',
   pruneCompletedDaysDesc: 'Days to keep completed reminders. Set to 0 to keep them forever.',
 };
+
+function pluralDaysRu(n: number): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return 'день';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'дня';
+  return 'дней';
+}
 
 const ru: Strings = {
   pluginName: 'Простой календарь',
@@ -505,11 +527,12 @@ const ru: Strings = {
   periodicUnitSingular: ['день', 'неделю', 'месяц', 'год'],
   periodicUnitShort: ['День', 'Неделю', 'Месяц', 'Год'],
   periodicTimeLabel: 'Время',
+  sectionTiming: 'Время',
 
   advSettings: '⚙️ Дополнительные настройки',
-  toggleStartDate: '▶️ Начинать с даты',
+  toggleStartDate: '▶️ Повторение начинается с даты',
   hintStartDate: 'Первый день активности напоминания',
-  toggleEndDate: '⏹️ Заканчивать в дату',
+  toggleEndDate: '⏹️ Повторение заканчивается датой',
   hintEndDate: 'Последний день активности напоминания',
   toggleIntraDay: '🔄 Несколько раз в день',
   hintIntraDay: 'Срабатывать повторно в течение окна',
@@ -633,14 +656,20 @@ const ru: Strings = {
   calendarRemindersFor: 'Напоминания на',
   calendarNoReminders: 'На этот день нет напоминаний',
 
-  fieldEventSpan: 'Окончание события',
   toggleAllDay: 'Весь день',
   hintAllDay: 'Показывать в полосе «весь день» без времени',
+  fieldStartDateTime: 'Дата и время начала',
+  fieldEndDateTime: 'Дата и время окончания (необязательно)',
+  hintEndDateTime: 'Сколько длится событие в календаре',
+  fieldStartTime: 'Время начала',
+  fieldEndTime: 'Время окончания (необязательно)',
   fieldAllDayStart: 'Дата начала',
-  fieldAllDayEnd: 'Дата окончания',
-  toggleEndTime: 'Указать время окончания',
-  hintEndTime: 'Сколько длится событие в календаре',
-  fieldEndTime: 'Заканчивается в',
+  fieldAllDayReminderTime: 'Время напоминания в день события',
+  hintAllDayReminderTime: 'Когда придёт уведомление — в день события, а не заранее',
+  fieldAllDayEnd: 'Дата окончания (необязательно)',
+  fieldAllDayDuration: 'Длительность',
+  durationDaysLabel: (n) => `${n} ${pluralDaysRu(n)}`,
+  dayOffsetLabel: (n) => (n === 0 ? 'В тот же день' : `+${n} ${n === 1 ? 'день' : pluralDaysRu(n)}`),
   allDayLabel: 'Весь день',
   daysCountLabel: (n) => `${n} дн.`,
   formatDuration: (mins) => {
@@ -650,12 +679,11 @@ const ru: Strings = {
     if (h > 0) return `${h} ч`;
     return `${mins} мин`;
   },
-  durationHint: (start, end, extraDays) => {
-    const label = extraDays === 1 ? '+1 день' : `+${extraDays} дн.`;
-    return `${start} \u2192 ${end}${extraDays > 0 ? ` (${label})` : ''}`;
+  durationHint: (startHHMM: string, endHHMM: string, extraDays: number) => {
+    const label = extraDays === 1 ? '+1 день' : `+${extraDays} ${pluralDaysRu(extraDays)}`;
+    return `${startHHMM} \u2192 ${endHHMM}${extraDays > 0 ? ` (${label})` : ''}`;
   },
-  errEndTimeRequired: '⚠️ Укажите окончание события',
-  errDurationMin1: '⚠️ Длительность должна быть не менее 1 минуты',
+  errEndBeforeStart: '⚠️ Окончание должно быть позже начала',
   errAllDayEndBeforeStart: '⚠️ Дата окончания не может быть раньше даты начала',
 
   calViewDay: 'День',

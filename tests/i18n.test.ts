@@ -268,15 +268,28 @@ describe('event span and duration strings — English', () => {
   const en = getStrings('en');
 
   it('has event span labels', () => {
-    expect(en.fieldEventSpan).toContain('end');
-    expect(en.toggleEndTime).toBeTruthy();
-    expect(en.hintEndTime).toBeTruthy();
-    expect(en.fieldEndTime).toBeTruthy();
+    expect(en.fieldStartDateTime).toContain('Start');
+    expect(en.fieldEndDateTime).toContain('optional');
+    expect(en.hintEndDateTime).toBeTruthy();
+    expect(en.fieldStartTime).toBeTruthy();
+    expect(en.fieldEndTime).toContain('optional');
     expect(en.toggleAllDay).toBeTruthy();
     expect(en.hintAllDay).toBeTruthy();
     expect(en.allDayLabel).toBeTruthy();
     expect(en.fieldAllDayStart).toBeTruthy();
-    expect(en.fieldAllDayEnd).toBeTruthy();
+    expect(en.fieldAllDayEnd).toContain('optional');
+    expect(en.fieldAllDayReminderTime).toContain('reminder time');
+    expect(en.hintAllDayReminderTime).toContain('not a pre-alert');
+    expect(en.fieldAllDayDuration).toBeTruthy();
+    expect(en.sectionTiming).toBeTruthy();
+  });
+
+  it('labels day offsets and all-day durations', () => {
+    expect(en.dayOffsetLabel(0)).toBe('Same day');
+    expect(en.dayOffsetLabel(1)).toBe('+1 day');
+    expect(en.dayOffsetLabel(3)).toBe('+3 days');
+    expect(en.durationDaysLabel(1)).toBe('1 day');
+    expect(en.durationDaysLabel(4)).toBe('4 days');
   });
 
   it('formats durations', () => {
@@ -292,9 +305,8 @@ describe('event span and duration strings — English', () => {
   });
 
   it('has event span validation notices', () => {
-    expect(en.errEndTimeRequired).toBeTruthy();
+    expect(en.errEndBeforeStart).toBeTruthy();
     expect(en.errAllDayEndBeforeStart).toBeTruthy();
-    expect(en.errDurationMin1).toBeTruthy();
     expect(en.errNoDate).toBeTruthy();
   });
 
@@ -341,15 +353,30 @@ describe('event span and duration strings — Russian', () => {
   const ru = getStrings('ru');
 
   it('has event span labels', () => {
-    expect(ru.fieldEventSpan).toBeTruthy();
-    expect(ru.toggleEndTime).toBeTruthy();
-    expect(ru.hintEndTime).toBeTruthy();
-    expect(ru.fieldEndTime).toBeTruthy();
+    expect(ru.fieldStartDateTime).toBeTruthy();
+    expect(ru.fieldEndDateTime).toContain('необязательно');
+    expect(ru.hintEndDateTime).toBeTruthy();
+    expect(ru.fieldStartTime).toBeTruthy();
+    expect(ru.fieldEndTime).toContain('необязательно');
     expect(ru.toggleAllDay).toBeTruthy();
     expect(ru.hintAllDay).toBeTruthy();
     expect(ru.allDayLabel).toBeTruthy();
     expect(ru.fieldAllDayStart).toBeTruthy();
-    expect(ru.fieldAllDayEnd).toBeTruthy();
+    expect(ru.fieldAllDayEnd).toContain('необязательно');
+    expect(ru.fieldAllDayReminderTime).toContain('в день события');
+    expect(ru.hintAllDayReminderTime).toContain('а не заранее');
+    expect(ru.fieldAllDayDuration).toBeTruthy();
+    expect(ru.sectionTiming).toBeTruthy();
+  });
+
+  it('labels day offsets and all-day durations', () => {
+    expect(ru.dayOffsetLabel(0)).toBe('В тот же день');
+    expect(ru.dayOffsetLabel(1)).toBe('+1 день');
+    expect(ru.dayOffsetLabel(2)).toBe('+2 дня');
+    expect(ru.dayOffsetLabel(5)).toBe('+5 дней');
+    expect(ru.durationDaysLabel(1)).toBe('1 день');
+    expect(ru.durationDaysLabel(3)).toBe('3 дня');
+    expect(ru.durationDaysLabel(7)).toBe('7 дней');
   });
 
   it('formats durations', () => {
@@ -358,10 +385,15 @@ describe('event span and duration strings — Russian', () => {
   });
 
   it('has event span validation notices', () => {
-    expect(ru.errEndTimeRequired).toBeTruthy();
+    expect(ru.errEndBeforeStart).toBeTruthy();
     expect(ru.errAllDayEndBeforeStart).toBeTruthy();
-    expect(ru.errDurationMin1).toBeTruthy();
     expect(ru.errNoDate).toBeTruthy();
+  });
+
+  it('builds the end-time hint', () => {
+    expect(ru.durationHint('09:00', '01:00', 1)).toBe('09:00 \u2192 01:00 (+1 день)');
+    expect(ru.durationHint('09:00', '10:00', 0)).toBe('09:00 \u2192 10:00');
+    expect(ru.durationHint('09:00', '05:00', 2)).toContain('+2 дня');
   });
 
   it('has calendar chrome strings', () => {
@@ -398,9 +430,12 @@ describe('EN/RU calendar parity', () => {
       'daysCountLabel',
       'formatDuration',
       'errNoDate',
-      'errEndTimeRequired',
+      'errEndBeforeStart',
       'errAllDayEndBeforeStart',
-      'errDurationMin1',
+      'durationHint',
+      'dayOffsetLabel',
+      'durationDaysLabel',
+      'sectionTiming',
     ];
     for (const key of keys) {
       expect(Object.prototype.hasOwnProperty.call(en, key)).toBe(true);
